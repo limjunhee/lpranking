@@ -1,0 +1,51 @@
+### Gradle ###
+HELP.md
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### IntelliJ (혹시 나중에 쓸 경우) ###
+.idea
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+### Eclipse / STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+### 비밀값 (절대 올리면 안 되는 것) ###
+.env
+.env.*
+application-secret.yml
+application-secret.properties
+*.local.yml
+*.local.properties
+
+### 로그 ###
+*.log
+logs/
+
+### OS ###
+.DS_Store
+Thumbs.db
+
+### 프론트엔드 (3주차) ###
+node_modules/
+frontend/dist/
