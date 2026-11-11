@@ -33,8 +33,18 @@ dependencies {
 	testCompileOnly 'org.projectlombok:lombok'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	testAnnotationProcessor 'org.projectlombok:lombok'
+
+	// JWT — JSON 처리는 Gson 모듈 사용 (jjwt-jackson은 Jackson 2 기반이라 Spring Boot 4의 Jackson 3와 섞이지 않게)
+	implementation 'io.jsonwebtoken:jjwt-api:0.13.0'
+	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.13.0'
+	runtimeOnly 'io.jsonwebtoken:jjwt-gson:0.13.0'
+
+	// Swagger — Spring Boot 4.1용 springdoc 3.1.x
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1'
 }
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// 테스트는 main()을 거치지 않으므로 테스트 JVM에도 타임존을 고정
+	jvmArgs '-Duser.timezone=Asia/Seoul'
 }

@@ -1,0 +1,45 @@
+package io.github.limjunhee.lpranking.global.exception;
+
+import org.springframework.http.HttpStatus;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 서비스 전체의 에러 코드 목록 (명세 8-5).
+ * 응답의 "code"에는 enum 이름이 그대로 들어간다. 예: LEAGUE_NOT_FOUND
+ */
+@Getter
+@RequiredArgsConstructor
+public enum ErrorCode {
+
+    // 공통
+    INVALID_INPUT(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다."),
+
+    // 인증
+    UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
+    DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 사용 중인 이메일입니다."),
+
+    // 리그
+    LEAGUE_NOT_FOUND(HttpStatus.NOT_FOUND, "리그를 찾을 수 없습니다."),
+    NOT_LEAGUE_MEMBER(HttpStatus.FORBIDDEN, "리그 멤버만 접근할 수 있습니다."),
+    NOT_LEAGUE_OWNER(HttpStatus.FORBIDDEN, "리그장만 할 수 있습니다."),
+    INVALID_INVITE_CODE(HttpStatus.NOT_FOUND, "유효하지 않은 초대 코드입니다."),
+    ALREADY_JOINED(HttpStatus.CONFLICT, "이미 참가한 리그입니다."),
+    LEAGUE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "리그는 최대 5개까지 만들 수 있습니다."),
+
+    // 플레이어
+    LEAGUE_PLAYER_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "리그에는 최대 20명까지 등록할 수 있습니다."),
+    PLAYER_ALREADY_REGISTERED(HttpStatus.CONFLICT, "이미 등록된 플레이어입니다."),
+    PLAYER_NOT_IN_LEAGUE(HttpStatus.NOT_FOUND, "이 리그에 등록되지 않은 플레이어입니다."),
+
+    // Riot API
+    RIOT_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND, "Riot 계정을 찾을 수 없습니다."),
+    RIOT_RATE_LIMITED(HttpStatus.SERVICE_UNAVAILABLE, "잠시 후 다시 시도해 주세요."),
+    RIOT_API_KEY_INVALID(HttpStatus.INTERNAL_SERVER_ERROR, "서버 설정 오류입니다."),
+    RIOT_API_ERROR(HttpStatus.BAD_GATEWAY, "Riot 서버와 통신 중 오류가 발생했습니다.");
+
+    private final HttpStatus status;
+    private final String message;
+}
