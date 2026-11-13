@@ -49,3 +49,7 @@ Thumbs.db
 ### 프론트엔드 (3주차) ###
 node_modules/
 frontend/dist/
+
+### 개인 작업 문서 ###
+docs/
+CLAUDE.md
