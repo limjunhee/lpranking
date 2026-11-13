@@ -187,6 +187,64 @@ class RiotApiClientTest {
         assertThat(sleeps).containsExactly(Duration.ofSeconds(1));
     }
 
+    @Test
+    @DisplayName("Retry-After가 음수면 기본 1초를 기다린다")
+    void tooManyRequests_negativeRetryAfter() {
+        server.expect(once(), requestTo(ACCOUNT_REQUEST))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "-3"));
+        server.expect(once(), requestTo(ACCOUNT_REQUEST))
+                .andRespond(withSuccess(ACCOUNT_JSON, MediaType.APPLICATION_JSON));
+
+        client.getAccountByRiotId("Hide on bush", "KR1", RiotRetryPolicy.USER_REQUEST);
+
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(1));
+    }
+
+    // ===== 사용자 요청의 429 대기 상한 5초 (결정 D2) =====
+
+    @Test
+    @DisplayName("사용자 요청에서 Retry-After가 5초를 넘으면 기다리지 않고 바로 RIOT_RATE_LIMITED로 끝낸다")
+    void tooManyRequests_userRequest_retryAfterOverLimit_failsImmediately() {
+        server.expect(once(), requestTo(ACCOUNT_REQUEST))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "6"));
+
+        assertThatThrownBy(() -> client.getAccountByRiotId("Hide on bush", "KR1", RiotRetryPolicy.USER_REQUEST))
+                .isInstanceOf(RiotApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.RIOT_RATE_LIMITED);
+        // 호출 1번, 기다림 0번
+        server.verify();
+        assertThat(sleeps).isEmpty();
+    }
+
+    @Test
+    @DisplayName("사용자 요청에서 Retry-After가 정확히 5초면 기다렸다가 재시도한다 (경계값)")
+    void tooManyRequests_userRequest_retryAfterAtLimit_waits() {
+        server.expect(once(), requestTo(ACCOUNT_REQUEST))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "5"));
+        server.expect(once(), requestTo(ACCOUNT_REQUEST))
+                .andRespond(withSuccess(ACCOUNT_JSON, MediaType.APPLICATION_JSON));
+
+        RiotAccountResponse account = client.getAccountByRiotId("Hide on bush", "KR1", RiotRetryPolicy.USER_REQUEST);
+
+        assertThat(account.puuid()).isEqualTo("test-puuid");
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(5));
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("백그라운드 작업은 Retry-After가 길어도(90초) 그대로 기다렸다가 재시도한다")
+    void tooManyRequests_background_waitsLongRetryAfter() {
+        server.expect(once(), requestTo(ENTRIES_REQUEST))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "90"));
+        server.expect(once(), requestTo(ENTRIES_REQUEST))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        assertThat(client.getLeagueEntriesByPuuid("test-puuid", RiotRetryPolicy.BACKGROUND)).isEmpty();
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(90));
+        server.verify();
+    }
+
     // ===== 401 · 403 · 5xx =====
 
     @Test

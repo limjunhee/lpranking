@@ -30,6 +30,7 @@ import lombok.extern.slf4j.Slf4j;
  * | 응답            | 처리                                                         |
  * | 404             | RIOT_ACCOUNT_NOT_FOUND                                       |
  * | 429             | Retry-After(초)만큼 기다렸다가 재시도, 정책별 횟수 초과 시 RIOT_RATE_LIMITED |
+ * |                 | (USER_REQUEST는 Retry-After가 5초를 넘으면 기다리지 않고 바로 RIOT_RATE_LIMITED) |
  * | 401, 403        | RIOT_API_KEY_INVALID (에러 로그. 개발 키 24시간 만료 가능성이 큼) |
  * | 5xx, 연결 실패 등 | RIOT_API_ERROR                                               |
  */
@@ -105,6 +106,12 @@ public class RiotApiClient {
                     throw new RiotApiException(ErrorCode.RIOT_RATE_LIMITED);
                 }
                 Duration waitTime = retryAfter(e.getResponseHeaders());
+                if (!retryPolicy.canWait(waitTime)) {
+                    // 사용자 요청인데 오래 기다려야 하면, 기다리지 않고 바로 "잠시 후 다시 시도"로 끝낸다 (결정 D2)
+                    log.warn("Riot API 429: Retry-After {}초가 {} 정책의 대기 상한을 넘어 재시도하지 않음",
+                            waitTime.toSeconds(), retryPolicy);
+                    throw new RiotApiException(ErrorCode.RIOT_RATE_LIMITED);
+                }
                 log.info("Riot API 429 → {}초 후 재시도 ({}/{})", waitTime.toSeconds(), retries + 1, retryPolicy.maxRetries());
                 sleep(waitTime);
                 retries++;
@@ -124,14 +131,15 @@ public class RiotApiClient {
         }
     }
 
-    /** Retry-After 헤더(초 단위)를 읽는다. 없거나 숫자가 아니면 기본 1초 */
+    /** Retry-After 헤더(초 단위)를 읽는다. 없거나, 숫자가 아니거나, 음수면 기본 1초 (명세 §7.4) */
     private Duration retryAfter(HttpHeaders headers) {
         String value = headers == null ? null : headers.getFirst(HttpHeaders.RETRY_AFTER);
         if (value == null) {
             return DEFAULT_RETRY_AFTER;
         }
         try {
-            return Duration.ofSeconds(Math.max(0, Long.parseLong(value.trim())));
+            long seconds = Long.parseLong(value.trim());
+            return seconds < 0 ? DEFAULT_RETRY_AFTER : Duration.ofSeconds(seconds);
         } catch (NumberFormatException e) {
             return DEFAULT_RETRY_AFTER;
         }

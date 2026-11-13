@@ -61,6 +61,23 @@ public class GlobalExceptionHandler {
         return invalidInput(e.getName() + ": 값의 형식이 올바르지 않습니다");
     }
 
+    /**
+     * 위에서 처리하지 못한 예상 밖의 예외 (명세 §3, 결정 D1) → 500 INTERNAL_ERROR.
+     * 원인은 스택 트레이스와 함께 로그에만 남기고, 응답에는 내부 정보를 넣지 않는다.
+     *
+     * 단, 404(없는 주소)·405(지원하지 않는 메서드)처럼 Spring MVC가 상태 코드를 이미 정해 둔 예외
+     * (org.springframework.web.ErrorResponse 구현체)는 500으로 바꾸지 않고 다시 던져서 Spring 기본 처리에 맡긴다.
+     */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleUnexpected(Exception e) throws Exception {
+        if (e instanceof org.springframework.web.ErrorResponse) {
+            throw e;
+        }
+        log.error("예상하지 못한 예외", e);
+        ErrorCode errorCode = ErrorCode.INTERNAL_ERROR;
+        return ResponseEntity.status(errorCode.getStatus()).body(ErrorResponse.of(errorCode));
+    }
+
     private ResponseEntity<ErrorResponse> invalidInput(String detail) {
         ErrorCode errorCode = ErrorCode.INVALID_INPUT;
         String message = detail.isBlank()
