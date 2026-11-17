@@ -1,5 +1,7 @@
 package io.github.limjunhee.lpranking.league.service;
 
+import java.text.Collator;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -16,13 +18,18 @@ import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueDetailResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueJoinRequest;
+import io.github.limjunhee.lpranking.league.dto.LeaguePlayerResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueSummaryResponse;
 import io.github.limjunhee.lpranking.league.entity.League;
+import io.github.limjunhee.lpranking.league.entity.LeaguePlayer;
 import io.github.limjunhee.lpranking.league.entity.LeagueRole;
 import io.github.limjunhee.lpranking.league.entity.LeagueUser;
 import io.github.limjunhee.lpranking.league.repository.LeagueMemberCount;
+import io.github.limjunhee.lpranking.league.repository.LeaguePlayerCount;
+import io.github.limjunhee.lpranking.league.repository.LeaguePlayerRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueUserRepository;
+import io.github.limjunhee.lpranking.player.entity.Player;
 import io.github.limjunhee.lpranking.user.entity.User;
 import io.github.limjunhee.lpranking.user.repository.UserRepository;
 
@@ -31,7 +38,7 @@ import io.github.limjunhee.lpranking.user.repository.UserRepository;
  * 권한 검사(리그 멤버인지, 리그장인지)는 컨트롤러가 아니라 이 서비스에서 한다 (명세 §3).
  * 컨트롤러를 거치지 않는 호출(다른 서비스, 테스트)에서도 같은 규칙이 지켜지게 하기 위해서다.
  *
- * 플레이어 관련 값(playerCount, players)은 플레이어 등록(T1-6)이 생길 때까지 0과 빈 목록이다.
+ * 플레이어 등록·해제는 LeaguePlayerService(T1-6)가 하고, 여기서는 상세·목록에 플레이어 정보를 보여 주기만 한다.
  */
 @Service
 @Transactional(readOnly = true)
@@ -42,6 +49,7 @@ public class LeagueService {
 
     private final LeagueRepository leagueRepository;
     private final LeagueUserRepository leagueUserRepository;
+    private final LeaguePlayerRepository leaguePlayerRepository;
     private final UserRepository userRepository;
     private final InviteCodeGenerator inviteCodeGenerator;
     private final int maxOwnedLeagues;
@@ -49,11 +57,13 @@ public class LeagueService {
     public LeagueService(
             LeagueRepository leagueRepository,
             LeagueUserRepository leagueUserRepository,
+            LeaguePlayerRepository leaguePlayerRepository,
             UserRepository userRepository,
             InviteCodeGenerator inviteCodeGenerator,
             @Value("${lpranking.league.max-owned-leagues}") int maxOwnedLeagues) {
         this.leagueRepository = leagueRepository;
         this.leagueUserRepository = leagueUserRepository;
+        this.leaguePlayerRepository = leaguePlayerRepository;
         this.userRepository = userRepository;
         this.inviteCodeGenerator = inviteCodeGenerator;
         this.maxOwnedLeagues = maxOwnedLeagues;
@@ -108,7 +118,8 @@ public class LeagueService {
 
     /**
      * 내 리그 목록: 내가 참가한 리그(리그장인 리그 포함).
-     * 쿼리 2번으로 끝난다: ① 참가 기록 + 리그(join fetch) ② 리그별 회원 수(GROUP BY).
+     * 쿼리 3번으로 끝난다: ① 참가 기록 + 리그(join fetch) ② 리그별 회원 수 ③ 리그별 플레이어 수 (②③은 GROUP BY).
+     * 리그가 몇 개든 쿼리 수가 늘지 않는다 (N+1 방지).
      */
     public List<LeagueSummaryResponse> getMyLeagues(Long userId) {
         List<League> leagues = leagueUserRepository.findAllWithLeagueByUserId(userId).stream()
@@ -118,9 +129,12 @@ public class LeagueService {
             return List.of();
         }
 
-        Map<Long, Long> memberCounts = leagueUserRepository
-                .countMembersByLeagueIds(leagues.stream().map(League::getId).toList()).stream()
+        List<Long> leagueIds = leagues.stream().map(League::getId).toList();
+        Map<Long, Long> memberCounts = leagueUserRepository.countMembersByLeagueIds(leagueIds).stream()
                 .collect(Collectors.toMap(LeagueMemberCount::leagueId, LeagueMemberCount::memberCount));
+        // 플레이어가 한 명도 없는 리그는 GROUP BY 결과에 없으므로 0으로 채운다
+        Map<Long, Long> playerCounts = leaguePlayerRepository.countPlayersByLeagueIds(leagueIds).stream()
+                .collect(Collectors.toMap(LeaguePlayerCount::leagueId, LeaguePlayerCount::playerCount));
 
         return leagues.stream()
                 .map(league -> new LeagueSummaryResponse(
@@ -128,7 +142,7 @@ public class LeagueService {
                         league.getName(),
                         league.isOwnedBy(userId),
                         memberCounts.getOrDefault(league.getId(), 0L),
-                        0))
+                        playerCounts.getOrDefault(league.getId(), 0L)))
                 .toList();
     }
 
@@ -147,18 +161,40 @@ public class LeagueService {
 
     /** 리그 상세 응답 (상세 API와 참가 API가 같은 모양을 쓴다, 명세 §8.2) */
     private LeagueDetailResponse toDetailResponse(League league, Long userId) {
+        List<LeaguePlayerResponse> players = leaguePlayerRepository.findAllWithPlayerByLeagueId(league.getId()).stream()
+                .map(LeaguePlayer::getPlayer)
+                .sorted(riotIdOrder())
+                .map(player -> new LeaguePlayerResponse(player.getId(), player.getRiotId()))
+                .toList();
+
         return new LeagueDetailResponse(
                 league.getId(),
                 league.getName(),
                 league.getInviteCode(),
                 league.isOwnedBy(userId),
                 leagueUserRepository.countByLeagueId(league.getId()),
-                List.of());
+                players);
     }
 
     /**
-     * 리그 삭제: 리그장만 가능. 참가 회원 기록(league_users)을 먼저 지운 뒤 리그를 지운다.
-     * (외래 키 때문에 리그를 먼저 지우면 실패한다. 리그에 등록된 플레이어(league_players) 삭제는 T1-6에서 추가)
+     * 리그 상세의 플레이어 정렬: Riot ID 이름순 (게임 이름 → 태그 → id).
+     * Collator(한국어): 영문은 대소문자 구분 없이 알파벳순(Apple, banana, Cherry), 한글은 가나다순으로 놓는다.
+     * 그냥 문자열 비교(String.compareTo)를 쓰면 대문자가 모두 소문자보다 앞에 온다(Cherry가 apple보다 앞).
+     * SECONDARY 강도: 대소문자만 다른 이름(Apple, apple)은 같은 이름으로 보고 태그로 순서를 정한다.
+     * DB의 ORDER BY 대신 여기서 정렬하는 이유: 결과가 DB 정렬 규칙(collation) 설정에 따라 달라지지 않게. 리그당 최대 20명이라 부담이 없다.
+     * Collator는 여러 스레드가 함께 쓰기에 안전하지 않을 수 있어서, 정렬할 때마다 새로 만든다.
+     */
+    private static Comparator<Player> riotIdOrder() {
+        Collator collator = Collator.getInstance(Locale.KOREAN);
+        collator.setStrength(Collator.SECONDARY);
+        return Comparator.comparing(Player::getGameName, collator)
+                .thenComparing(Player::getTagLine, collator)
+                .thenComparing(Player::getId);
+    }
+
+    /**
+     * 리그 삭제: 리그장만 가능. 등록 플레이어 기록(league_players) → 참가 회원 기록(league_users) → 리그 순서로 지운다.
+     * (외래 키 때문에 리그를 먼저 지우면 실패한다. Player와 랭크 기록은 다른 리그에서 쓸 수 있으므로 남긴다)
      * 리그장이 아니면 멤버든 아니든 403(NOT_LEAGUE_OWNER).
      */
     @Transactional
@@ -168,6 +204,7 @@ public class LeagueService {
             throw new BusinessException(ErrorCode.NOT_LEAGUE_OWNER);
         }
 
+        leaguePlayerRepository.deleteAllByLeagueId(leagueId);
         leagueUserRepository.deleteAllByLeagueId(leagueId);
         // 위 DELETE가 영속성 컨텍스트를 비워서 league는 더 이상 관리 대상이 아니다. id로 다시 찾아서 지운다.
         leagueRepository.deleteById(leagueId);

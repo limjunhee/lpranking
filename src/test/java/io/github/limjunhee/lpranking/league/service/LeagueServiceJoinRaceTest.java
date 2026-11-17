@@ -19,6 +19,7 @@ import io.github.limjunhee.lpranking.global.exception.ErrorCode;
 import io.github.limjunhee.lpranking.league.dto.LeagueJoinRequest;
 import io.github.limjunhee.lpranking.league.entity.League;
 import io.github.limjunhee.lpranking.league.entity.LeagueUser;
+import io.github.limjunhee.lpranking.league.repository.LeaguePlayerRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueUserRepository;
 import io.github.limjunhee.lpranking.user.entity.User;
@@ -42,6 +43,8 @@ class LeagueServiceJoinRaceTest {
     @Mock
     private LeagueUserRepository leagueUserRepository;
     @Mock
+    private LeaguePlayerRepository leaguePlayerRepository;
+    @Mock
     private UserRepository userRepository;
     @Mock
     private InviteCodeGenerator inviteCodeGenerator;
@@ -50,7 +53,7 @@ class LeagueServiceJoinRaceTest {
     @DisplayName("중복 확인을 통과했어도 저장 중 UNIQUE 제약에 걸리면 500이 아니라 ALREADY_JOINED")
     void uniqueViolationBecomesAlreadyJoined() {
         LeagueService leagueService =
-                new LeagueService(leagueRepository, leagueUserRepository, userRepository, inviteCodeGenerator, 5);
+                new LeagueService(leagueRepository, leagueUserRepository, leaguePlayerRepository, userRepository, inviteCodeGenerator, 5);
         User owner = User.create("owner@example.com", "hashed", "리그장");
         given(userRepository.findById(USER_ID)).willReturn(Optional.of(User.create("member@example.com", "hashed", "멤버")));
         given(leagueRepository.findByInviteCode(INVITE_CODE)).willReturn(Optional.of(League.create("우리 리그", INVITE_CODE, owner)));

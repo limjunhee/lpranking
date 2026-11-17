@@ -19,12 +19,17 @@ import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueDetailResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueJoinRequest;
+import io.github.limjunhee.lpranking.league.dto.LeaguePlayerResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueSummaryResponse;
 import io.github.limjunhee.lpranking.league.entity.League;
+import io.github.limjunhee.lpranking.league.entity.LeaguePlayer;
 import io.github.limjunhee.lpranking.league.entity.LeagueRole;
 import io.github.limjunhee.lpranking.league.entity.LeagueUser;
+import io.github.limjunhee.lpranking.league.repository.LeaguePlayerRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueUserRepository;
+import io.github.limjunhee.lpranking.player.entity.Player;
+import io.github.limjunhee.lpranking.player.repository.PlayerRepository;
 import io.github.limjunhee.lpranking.user.entity.User;
 import io.github.limjunhee.lpranking.user.repository.UserRepository;
 import jakarta.persistence.EntityManager;
@@ -46,6 +51,10 @@ class LeagueServiceTest {
     private LeagueUserRepository leagueUserRepository;
     @Autowired
     private UserRepository userRepository;
+    @Autowired
+    private LeaguePlayerRepository leaguePlayerRepository;
+    @Autowired
+    private PlayerRepository playerRepository;
     @Autowired
     private EntityManager entityManager;
 
@@ -73,6 +82,14 @@ class LeagueServiceTest {
     private void joinAsMember(Long leagueId, User user) {
         League league = leagueRepository.findById(leagueId).orElseThrow();
         leagueUserRepository.save(LeagueUser.of(league, user, LeagueRole.MEMBER));
+    }
+
+    /** Riot 호출 없이 저장소로 바로 플레이어를 등록한다 (등록 API 자체는 LeaguePlayerServiceTest가 검증) */
+    private Player addPlayerDirectly(Long leagueId, String gameName, String tagLine) {
+        League league = leagueRepository.findById(leagueId).orElseThrow();
+        Player player = playerRepository.save(Player.create("puuid-" + gameName + "-" + tagLine, gameName, tagLine));
+        leaguePlayerRepository.save(LeaguePlayer.of(league, player, owner));
+        return player;
     }
 
     // ===== 생성 =====
@@ -175,10 +192,11 @@ class LeagueServiceTest {
     // ===== 삭제 =====
 
     @Test
-    @DisplayName("리그장이 리그를 삭제하면 리그와 참가 회원 기록이 모두 지워진다")
+    @DisplayName("리그장이 리그를 삭제하면 리그, 참가 회원 기록, 등록 플레이어 기록이 모두 지워지고 회원과 Player는 남는다")
     void delete_byOwner() {
         LeagueCreateResponse created = createLeague(owner, "우리 리그");
         joinAsMember(created.id(), member);
+        Player player = addPlayerDirectly(created.id(), "Hide on bush", "KR1");
 
         leagueService.deleteLeague(owner.getId(), created.id());
         // DELETE를 DB에 반영하고, 1차 캐시를 비워서 DB에서 다시 읽게 한다
@@ -187,8 +205,10 @@ class LeagueServiceTest {
 
         assertThat(leagueRepository.findById(created.id())).isEmpty();
         assertThat(leagueUserRepository.countByLeagueId(created.id())).isZero();
-        // 회원은 지워지지 않는다
+        assertThat(leaguePlayerRepository.countByLeagueId(created.id())).isZero();
+        // 회원과 Riot 계정(Player)은 지워지지 않는다 (다른 리그에서 쓸 수 있음, 명세 §8.2)
         assertThat(userRepository.findById(member.getId())).isPresent();
+        assertThat(playerRepository.findById(player.getId())).isPresent();
     }
 
     @Test
@@ -205,6 +225,40 @@ class LeagueServiceTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
 
         assertThat(leagueRepository.findById(created.id())).isPresent();
+    }
+
+    // ===== 플레이어 정보 표시 (T1-6) =====
+
+    @Test
+    @DisplayName("리그 상세의 플레이어는 Riot ID 이름순: 숫자 → 영문(대소문자 섞지 않고 알파벳순) → 한글(가나다순), 이름이 같으면 태그순")
+    void detail_playersSortedByRiotId() {
+        LeagueCreateResponse created = createLeague(owner, "우리 리그");
+        // 일부러 뒤섞인 순서로 등록한다
+        addPlayerDirectly(created.id(), "하늘", "KR1");
+        addPlayerDirectly(created.id(), "banana", "KR1");
+        addPlayerDirectly(created.id(), "가람", "KR1");
+        addPlayerDirectly(created.id(), "Cherry", "KR1");
+        addPlayerDirectly(created.id(), "apple", "KR2");
+        addPlayerDirectly(created.id(), "Apple", "KR1");
+        addPlayerDirectly(created.id(), "123", "KR1");
+
+        List<LeaguePlayerResponse> players = leagueService.getLeague(owner.getId(), created.id()).players();
+
+        assertThat(players).extracting(LeaguePlayerResponse::riotId).containsExactly(
+                "123#KR1", "Apple#KR1", "apple#KR2", "banana#KR1", "Cherry#KR1", "가람#KR1", "하늘#KR1");
+    }
+
+    @Test
+    @DisplayName("내 리그 목록의 playerCount는 리그별 등록 플레이어 수다 (없으면 0)")
+    void myLeagues_playerCount() {
+        LeagueCreateResponse withPlayers = createLeague(owner, "플레이어 있는 리그");
+        addPlayerDirectly(withPlayers.id(), "Hide on bush", "KR1");
+        addPlayerDirectly(withPlayers.id(), "Faker", "KR1");
+        createLeague(owner, "빈 리그");
+
+        assertThat(leagueService.getMyLeagues(owner.getId()))
+                .extracting(LeagueSummaryResponse::name, LeagueSummaryResponse::playerCount)
+                .containsExactly(tuple("플레이어 있는 리그", 2L), tuple("빈 리그", 0L));
     }
 
     // ===== 초대 코드로 참가 (T1-5) =====

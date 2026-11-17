@@ -22,6 +22,7 @@ import io.github.limjunhee.lpranking.global.exception.ErrorCode;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateResponse;
 import io.github.limjunhee.lpranking.league.entity.League;
+import io.github.limjunhee.lpranking.league.repository.LeaguePlayerRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueUserRepository;
 import io.github.limjunhee.lpranking.user.entity.User;
@@ -43,6 +44,8 @@ class LeagueServiceInviteCodeTest {
     @Mock
     private LeagueUserRepository leagueUserRepository;
     @Mock
+    private LeaguePlayerRepository leaguePlayerRepository;
+    @Mock
     private UserRepository userRepository;
     @Mock
     private InviteCodeGenerator inviteCodeGenerator;
@@ -51,7 +54,7 @@ class LeagueServiceInviteCodeTest {
 
     @BeforeEach
     void setUp() {
-        leagueService = new LeagueService(leagueRepository, leagueUserRepository, userRepository, inviteCodeGenerator, 5);
+        leagueService = new LeagueService(leagueRepository, leagueUserRepository, leaguePlayerRepository, userRepository, inviteCodeGenerator, 5);
         given(userRepository.findById(USER_ID)).willReturn(Optional.of(User.create("owner@example.com", "hashed", "리그장")));
         given(leagueRepository.countByOwnerId(USER_ID)).willReturn(0L);
     }
