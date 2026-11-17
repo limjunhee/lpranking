@@ -13,8 +13,11 @@ import io.github.limjunhee.lpranking.league.entity.LeagueUser;
 
 public interface LeagueUserRepository extends JpaRepository<LeagueUser, Long> {
 
-    /** 이 회원이 이 리그의 멤버인지 확인할 때 쓴다 (권한 검사) */
+    /** 이 회원의 이 리그 참가 기록 (역할 확인 등에 쓴다) */
     Optional<LeagueUser> findByLeagueIdAndUserId(Long leagueId, Long userId);
+
+    /** 이 회원이 이 리그의 멤버인지 (권한 검사, 중복 참가 확인). 엔티티를 가져오지 않고 존재 여부만 묻는다. */
+    boolean existsByLeagueIdAndUserId(Long leagueId, Long userId);
 
     /** 리그의 참가 회원 수 */
     long countByLeagueId(Long leagueId);

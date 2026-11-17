@@ -208,4 +208,88 @@ class LeagueControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("LEAGUE_NOT_FOUND"));
     }
+
+    // ===== 초대 코드로 참가 (T1-5) =====
+
+    /** 리그를 만들고 그 초대 코드를 돌려준다 */
+    private String createLeagueInviteCode(Cookie cookie, String name) throws Exception {
+        String body = createLeague(cookie, name).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return JsonPath.read(body, "$.inviteCode");
+    }
+
+    private ResultActions join(Cookie cookie, String inviteCode) throws Exception {
+        String json = """
+                { "inviteCode": "%s" }
+                """.formatted(inviteCode);
+        var request = post("/api/leagues/join").contentType(MediaType.APPLICATION_JSON).content(json);
+        return mockMvc.perform(cookie == null ? request : request.cookie(cookie));
+    }
+
+    @Test
+    @DisplayName("초대 코드로 참가하면 200과 리그 상세를 응답하고, 이후 상세 조회가 403이 아니라 200이 된다")
+    void join_200() throws Exception {
+        String inviteCode = createLeagueInviteCode(ownerCookie, "우리 리그");
+
+        String body = join(outsiderCookie, inviteCode)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("우리 리그"))
+                .andExpect(jsonPath("$.inviteCode").value(inviteCode))
+                .andExpect(jsonPath("$.isOwner").value(false))
+                .andExpect(jsonPath("$.memberCount").value(2))
+                .andExpect(jsonPath("$.players").isEmpty())
+                .andExpect(jsonPath("$.discordWebhookUrl").doesNotExist())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        long leagueId = ((Number) JsonPath.read(body, "$.id")).longValue();
+
+        mockMvc.perform(get("/api/leagues/{id}", leagueId).cookie(outsiderCookie))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("소문자와 앞뒤 공백이 섞인 초대 코드도 참가된다")
+    void join_200_normalized() throws Exception {
+        String inviteCode = createLeagueInviteCode(ownerCookie, "우리 리그");
+
+        join(outsiderCookie, " " + inviteCode.toLowerCase() + " ")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.inviteCode").value(inviteCode));
+    }
+
+    @Test
+    @DisplayName("잘못된 초대 코드는 404 INVALID_INVITE_CODE (T1-5 완료 조건)")
+    void join_404_invalidCode() throws Exception {
+        createLeagueInviteCode(ownerCookie, "우리 리그");
+
+        join(outsiderCookie, "NO-CODE1")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("INVALID_INVITE_CODE"))
+                .andExpect(jsonPath("$.message").value("유효하지 않은 초대 코드입니다."));
+    }
+
+    @Test
+    @DisplayName("이미 참가한 리그에 다시 참가하면 409 ALREADY_JOINED, 리그장 본인도 마찬가지 (T1-5 완료 조건)")
+    void join_409_alreadyJoined() throws Exception {
+        String inviteCode = createLeagueInviteCode(ownerCookie, "우리 리그");
+        join(outsiderCookie, inviteCode).andExpect(status().isOk());
+
+        join(outsiderCookie, inviteCode)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ALREADY_JOINED"))
+                .andExpect(jsonPath("$.message").value("이미 참가한 리그입니다."));
+        join(ownerCookie, inviteCode)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ALREADY_JOINED"));
+    }
+
+    @Test
+    @DisplayName("초대 코드가 비었으면 400 INVALID_INPUT, 로그인하지 않으면 401 UNAUTHORIZED")
+    void join_400_and_401() throws Exception {
+        join(outsiderCookie, " ")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        join(null, "K7Q2M9XA")
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
 }

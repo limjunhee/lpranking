@@ -18,6 +18,7 @@ import io.github.limjunhee.lpranking.global.exception.ErrorCode;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueDetailResponse;
+import io.github.limjunhee.lpranking.league.dto.LeagueJoinRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueSummaryResponse;
 import io.github.limjunhee.lpranking.league.entity.League;
 import io.github.limjunhee.lpranking.league.entity.LeagueRole;
@@ -204,5 +205,85 @@ class LeagueServiceTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
 
         assertThat(leagueRepository.findById(created.id())).isPresent();
+    }
+
+    // ===== 초대 코드로 참가 (T1-5) =====
+
+    private LeagueDetailResponse join(User user, String inviteCode) {
+        return leagueService.joinLeague(user.getId(), new LeagueJoinRequest(inviteCode));
+    }
+
+    @Test
+    @DisplayName("초대 코드로 참가하면 MEMBER로 등록되고, 리그 상세(isOwner=false, 회원 수 2)를 돌려준다")
+    void join_success() {
+        LeagueCreateResponse created = createLeague(owner, "우리 리그");
+
+        LeagueDetailResponse response = join(member, created.inviteCode());
+
+        assertThat(response.id()).isEqualTo(created.id());
+        assertThat(response.name()).isEqualTo("우리 리그");
+        assertThat(response.inviteCode()).isEqualTo(created.inviteCode());
+        assertThat(response.isOwner()).isFalse();
+        assertThat(response.memberCount()).isEqualTo(2);
+        assertThat(response.players()).isEmpty();
+
+        LeagueUser entry = leagueUserRepository.findByLeagueIdAndUserId(created.id(), member.getId()).orElseThrow();
+        assertThat(entry.getRole()).isEqualTo(LeagueRole.MEMBER);
+        assertThat(entry.getJoinedAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("참가한 뒤에는 그 리그가 내 리그 목록에 나오고, 상세도 볼 수 있다")
+    void join_thenVisible() {
+        LeagueCreateResponse created = createLeague(owner, "우리 리그");
+        join(member, created.inviteCode());
+
+        assertThat(leagueService.getMyLeagues(member.getId()))
+                .extracting(LeagueSummaryResponse::id, LeagueSummaryResponse::isOwner)
+                .containsExactly(tuple(created.id(), false));
+        assertThat(leagueService.getLeague(member.getId(), created.id()).memberCount()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("초대 코드의 앞뒤 공백과 소문자는 정리해서 찾는다")
+    void join_normalizesInviteCode() {
+        LeagueCreateResponse created = createLeague(owner, "우리 리그");
+
+        LeagueDetailResponse response = join(member, "  " + created.inviteCode().toLowerCase() + "  ");
+
+        assertThat(response.id()).isEqualTo(created.id());
+    }
+
+    @Test
+    @DisplayName("없는 초대 코드는 INVALID_INVITE_CODE")
+    void join_invalidCode() {
+        createLeague(owner, "우리 리그");
+
+        // 생성기는 대문자+숫자만 만들므로 '-'가 든 코드는 절대 존재하지 않는다
+        assertThatThrownBy(() -> join(member, "NO-CODE1"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_INVITE_CODE);
+    }
+
+    @Test
+    @DisplayName("이미 참가한 리그에 다시 참가하면 ALREADY_JOINED, 회원 수는 늘지 않는다")
+    void join_alreadyJoined() {
+        LeagueCreateResponse created = createLeague(owner, "우리 리그");
+        join(member, created.inviteCode());
+
+        assertThatThrownBy(() -> join(member, created.inviteCode()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.ALREADY_JOINED);
+        assertThat(leagueUserRepository.countByLeagueId(created.id())).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("리그장이 자기 리그 코드를 입력하면 ALREADY_JOINED (이미 OWNER로 참가해 있음)")
+    void join_ownerOwnLeague() {
+        LeagueCreateResponse created = createLeague(owner, "우리 리그");
+
+        assertThatThrownBy(() -> join(owner, created.inviteCode()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.ALREADY_JOINED);
     }
 }

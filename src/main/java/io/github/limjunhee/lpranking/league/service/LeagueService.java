@@ -1,10 +1,12 @@
 package io.github.limjunhee.lpranking.league.service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,6 +15,7 @@ import io.github.limjunhee.lpranking.global.exception.ErrorCode;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueDetailResponse;
+import io.github.limjunhee.lpranking.league.dto.LeagueJoinRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueSummaryResponse;
 import io.github.limjunhee.lpranking.league.entity.League;
 import io.github.limjunhee.lpranking.league.entity.LeagueRole;
@@ -24,7 +27,7 @@ import io.github.limjunhee.lpranking.user.entity.User;
 import io.github.limjunhee.lpranking.user.repository.UserRepository;
 
 /**
- * 리그 생성·목록·상세·삭제 (명세 §8.2).
+ * 리그 생성·참가·목록·상세·삭제 (명세 §8.2).
  * 권한 검사(리그 멤버인지, 리그장인지)는 컨트롤러가 아니라 이 서비스에서 한다 (명세 §3).
  * 컨트롤러를 거치지 않는 호출(다른 서비스, 테스트)에서도 같은 규칙이 지켜지게 하기 위해서다.
  *
@@ -76,6 +79,34 @@ public class LeagueService {
     }
 
     /**
+     * 초대 코드로 참가: 코드로 리그 찾기 → 이미 참가했는지 확인 → MEMBER로 등록 → 리그 상세 응답.
+     * 없는 코드는 404(INVALID_INVITE_CODE), 이미 참가한 리그(리그장 포함)는 409(ALREADY_JOINED) (명세 §8.2).
+     * 리그 참가 회원 수는 제한하지 않는다 (명세의 20명은 플레이어 수 제한이다).
+     */
+    @Transactional
+    public LeagueDetailResponse joinLeague(Long userId, LeagueJoinRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+
+        League league = leagueRepository.findByInviteCode(normalizeInviteCode(request.inviteCode()))
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INVITE_CODE));
+
+        if (leagueUserRepository.existsByLeagueIdAndUserId(league.getId(), userId)) {
+            throw new BusinessException(ErrorCode.ALREADY_JOINED);
+        }
+        try {
+            // saveAndFlush: INSERT를 바로 실행해서, UNIQUE 제약 위반을 이 자리에서 잡을 수 있게 한다.
+            leagueUserRepository.saveAndFlush(LeagueUser.of(league, user, LeagueRole.MEMBER));
+        } catch (DataIntegrityViolationException e) {
+            // 같은 사람이 참가 버튼을 빠르게 두 번 누르면 두 요청이 모두 위의 확인을 통과할 수 있다.
+            // 최종 방어선은 DB의 UNIQUE 제약(uk_league_users_league_user)이고, 그 위반도 같은 409로 응답한다.
+            throw new BusinessException(ErrorCode.ALREADY_JOINED);
+        }
+
+        return toDetailResponse(league, userId);
+    }
+
+    /**
      * 내 리그 목록: 내가 참가한 리그(리그장인 리그 포함).
      * 쿼리 2번으로 끝난다: ① 참가 기록 + 리그(join fetch) ② 리그별 회원 수(GROUP BY).
      */
@@ -107,16 +138,21 @@ public class LeagueService {
      */
     public LeagueDetailResponse getLeague(Long userId, Long leagueId) {
         League league = findLeague(leagueId);
-        if (leagueUserRepository.findByLeagueIdAndUserId(leagueId, userId).isEmpty()) {
+        if (!leagueUserRepository.existsByLeagueIdAndUserId(leagueId, userId)) {
             throw new BusinessException(ErrorCode.NOT_LEAGUE_MEMBER);
         }
 
+        return toDetailResponse(league, userId);
+    }
+
+    /** 리그 상세 응답 (상세 API와 참가 API가 같은 모양을 쓴다, 명세 §8.2) */
+    private LeagueDetailResponse toDetailResponse(League league, Long userId) {
         return new LeagueDetailResponse(
                 league.getId(),
                 league.getName(),
                 league.getInviteCode(),
                 league.isOwnedBy(userId),
-                leagueUserRepository.countByLeagueId(leagueId),
+                leagueUserRepository.countByLeagueId(league.getId()),
                 List.of());
     }
 
@@ -135,6 +171,15 @@ public class LeagueService {
         leagueUserRepository.deleteAllByLeagueId(leagueId);
         // 위 DELETE가 영속성 컨텍스트를 비워서 league는 더 이상 관리 대상이 아니다. id로 다시 찾아서 지운다.
         leagueRepository.deleteById(leagueId);
+    }
+
+    /**
+     * 사용자가 입력한 초대 코드를 저장 형식(대문자+숫자)에 맞춘다: 앞뒤 공백을 지우고 대문자로 바꾼다.
+     * 복사·붙여 넣기에서 생기는 공백이나 소문자 입력 때문에 맞는 코드가 404가 되지 않게 하기 위해서다.
+     * Locale.ROOT: 터키어 같은 일부 언어 설정에서는 "i"가 "I"가 아닌 다른 글자로 바뀌기 때문에 고정한다.
+     */
+    private static String normalizeInviteCode(String inviteCode) {
+        return inviteCode.strip().toUpperCase(Locale.ROOT);
     }
 
     private League findLeague(Long leagueId) {

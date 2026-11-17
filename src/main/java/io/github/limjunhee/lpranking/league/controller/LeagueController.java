@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueDetailResponse;
+import io.github.limjunhee.lpranking.league.dto.LeagueJoinRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueSummaryResponse;
 import io.github.limjunhee.lpranking.league.service.LeagueService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,7 +28,7 @@ import lombok.RequiredArgsConstructor;
  * 리그 API (명세 §8.2). 모두 로그인이 필요하다 (SecurityConfig의 anyRequest().authenticated()).
  * 컨트롤러는 로그인한 사용자 id와 요청을 서비스에 넘기기만 하고, 권한 검사는 서비스가 한다.
  */
-@Tag(name = "리그", description = "리그 생성, 내 리그 목록, 리그 상세, 리그 삭제")
+@Tag(name = "리그", description = "리그 생성, 초대 코드로 참가, 내 리그 목록, 리그 상세, 리그 삭제")
 @RestController
 @RequestMapping("/api/leagues")
 @RequiredArgsConstructor
@@ -40,6 +41,14 @@ public class LeagueController {
     public ResponseEntity<LeagueCreateResponse> createLeague(
             @AuthenticationPrincipal Long userId, @Valid @RequestBody LeagueCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(leagueService.createLeague(userId, request));
+    }
+
+    @Operation(summary = "초대 코드로 참가",
+            description = "응답은 리그 상세와 같다. 앞뒤 공백과 소문자는 정리해서 찾는다. 없는 코드 404, 이미 참가한 리그 409.")
+    @PostMapping("/join")
+    public ResponseEntity<LeagueDetailResponse> joinLeague(
+            @AuthenticationPrincipal Long userId, @Valid @RequestBody LeagueJoinRequest request) {
+        return ResponseEntity.ok(leagueService.joinLeague(userId, request));
     }
 
     @Operation(summary = "내 리그 목록", description = "내가 참가한 리그 (리그장인 리그 포함)")
