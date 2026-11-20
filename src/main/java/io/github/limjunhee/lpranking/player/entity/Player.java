@@ -63,6 +63,14 @@ public class Player {
         this.tagLine = tagLine;
     }
 
+    /**
+     * 수집기가 Riot에서 랭크를 확인한 시각을 남긴다 (명세 §7.3).
+     * 값이 그대로여도, 솔로랭크 기록이 없어도(배치 전) 조회에 성공했으면 갱신한다. "마지막으로 확인한 시각"이다.
+     */
+    public void markFetched(LocalDateTime fetchedAt) {
+        this.lastFetchedAt = fetchedAt;
+    }
+
     /** 화면 표시용 Riot ID. 예: "Hide on bush#KR1" */
     public String getRiotId() {
         return gameName + "#" + tagLine;
