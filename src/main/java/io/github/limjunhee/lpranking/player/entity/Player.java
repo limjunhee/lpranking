@@ -64,6 +64,21 @@ public class Player {
     }
 
     /**
+     * API 키를 바꾼 뒤 새 키 기준 PUUID로 바꾼다 (PUUID 재조회, 명세 §7.5).
+     * PUUID는 API 키(앱)마다 다르게 암호화되어 나오므로, 키를 바꾸면 저장된 값이 새 키에서 통하지 않는다.
+     * 표시 이름도 Riot이 돌려준 정확한 표기로 맞춘다.
+     */
+    public void refreshPuuid(String puuid, String gameName, String tagLine) {
+        this.puuid = puuid;
+        updateRiotId(gameName, tagLine);
+    }
+
+    /** 저장된 값과 Riot 응답이 모두 같은지 (PUUID 재조회 때 바뀐 게 없는지 판단) */
+    public boolean hasSameAccount(String puuid, String gameName, String tagLine) {
+        return this.puuid.equals(puuid) && this.gameName.equals(gameName) && this.tagLine.equals(tagLine);
+    }
+
+    /**
      * 수집기가 Riot에서 랭크를 확인한 시각을 남긴다 (명세 §7.3).
      * 값이 그대로여도, 솔로랭크 기록이 없어도(배치 전) 조회에 성공했으면 갱신한다. "마지막으로 확인한 시각"이다.
      */
