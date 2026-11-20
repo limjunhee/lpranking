@@ -16,6 +16,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import io.github.limjunhee.lpranking.global.exception.ErrorCode;
+import io.github.limjunhee.lpranking.global.util.Sleeper;
 import io.github.limjunhee.lpranking.riot.dto.RiotAccountResponse;
 import io.github.limjunhee.lpranking.riot.dto.RiotLeagueEntryResponse;
 import io.github.limjunhee.lpranking.riot.exception.RiotApiException;
@@ -55,7 +56,7 @@ public class RiotApiClient {
             @Value("${lpranking.riot.account-base-url}") String accountBaseUrl,
             @Value("${lpranking.riot.platform-base-url}") String platformBaseUrl) {
         this(restClientBuilder.getIfAvailable(RestClient::builder), apiKey, accountBaseUrl, platformBaseUrl,
-                duration -> Thread.sleep(duration.toMillis()));
+                Sleeper.threadSleep());
     }
 
     /** 테스트용: MockRestServiceServer가 연결된 빌더와, 실제로 기다리지 않는 Sleeper를 넣을 수 있다. */
