@@ -55,4 +55,14 @@ public interface RankSnapshotRepository extends JpaRepository<RankSnapshot, Long
             """)
     List<RankSnapshot> findFirstFromByPlayerIds(
             @Param("playerIds") Collection<Long> playerIds, @Param("from") LocalDateTime from);
+
+    // ===== 점수 이력 (명세 §8.4, T3-2) =====
+
+    /** 이 플레이어의 기준 시각 이후(포함) 스냅샷, 시간순(같으면 id순). 그래프에 그대로 쓴다 */
+    List<RankSnapshot> findAllByPlayerIdAndCapturedAtGreaterThanEqualOrderByCapturedAtAscIdAsc(
+            Long playerId, LocalDateTime from);
+
+    /** 이 플레이어의 기준 시각 이전(미포함) 마지막 스냅샷. 기간이 시작될 때의 점수(그래프 시작점) */
+    Optional<RankSnapshot> findFirstByPlayerIdAndCapturedAtBeforeOrderByCapturedAtDescIdDesc(
+            Long playerId, LocalDateTime before);
 }

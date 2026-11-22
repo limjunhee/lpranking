@@ -41,8 +41,8 @@ import io.github.limjunhee.lpranking.user.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
 
 /**
- * 주간 랭킹 API 테스트 (명세 §8.4). 실제 보안 필터 체인을 그대로 거치고, 응답 JSON 모양을 확인한다.
- * 계산 규칙은 RankingServiceTest에서 자세히 확인한다. "지금"은 2026-11-25(수) 14:00으로 고정한다.
+ * 주간 랭킹(T3-1)·점수 이력(T3-2) API 테스트 (명세 §8.4). 실제 보안 필터 체인을 그대로 거치고, 응답 JSON 모양을 확인한다.
+ * 계산 규칙은 RankingServiceTest·ScoreHistoryServiceTest에서 자세히 확인한다. "지금"은 2026-11-25(수) 14:00으로 고정한다.
  */
 @SpringBootTest
 @Transactional
@@ -135,6 +135,66 @@ class RankingControllerTest {
                 .andExpect(jsonPath("$.rankings[1].tier").isEmpty())
                 .andExpect(jsonPath("$.rankings[1].score").isEmpty())
                 .andExpect(jsonPath("$.rankings[1].weeklyDelta").isEmpty());
+    }
+
+    // ===== 점수 이력 (T3-2) =====
+
+    @Test
+    @DisplayName("이력 200: days를 생략하면 30일. 시작 직전 기록은 기간 시작 시각의 점으로 맨 앞에 온다")
+    void history_ok() throws Exception {
+        Player faker = addPlayer("Hide on bush");
+        rankSnapshotRepository.save(RankSnapshot.soloRank(faker, Tier.GOLD, Division.III, 30, 10, 10, 1330,
+                LocalDateTime.of(2026, 10, 1, 10, 0)));
+        rankSnapshotRepository.save(RankSnapshot.soloRank(faker, Tier.GOLD, Division.II, 50, 11, 10, 1450,
+                LocalDateTime.of(2026, 11, 2, 21, 10)));
+
+        mockMvc.perform(get("/api/leagues/{leagueId}/players/{playerId}/history", leagueId, faker.getId())
+                        .cookie(ownerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.playerId").value(faker.getId()))
+                .andExpect(jsonPath("$.riotId").value("Hide on bush#KR1"))
+                .andExpect(jsonPath("$.history.length()").value(2))
+                .andExpect(jsonPath("$.history[0].capturedAt").value("2026-10-26T14:00:00"))
+                .andExpect(jsonPath("$.history[0].score").value(1330))
+                .andExpect(jsonPath("$.history[0].tierDisplay").value("골드 3 30LP"))
+                .andExpect(jsonPath("$.history[1].capturedAt").value("2026-11-02T21:10:00"))
+                .andExpect(jsonPath("$.history[1].score").value(1450))
+                .andExpect(jsonPath("$.history[1].tierDisplay").value("골드 2 50LP"));
+    }
+
+    @Test
+    @DisplayName("이력 400: days가 1~90 밖이거나 숫자가 아니면 INVALID_INPUT")
+    void history_invalidDays() throws Exception {
+        Player faker = addPlayer("Hide on bush");
+        for (String days : new String[] {"0", "-1", "91", "abc"}) {
+            mockMvc.perform(get("/api/leagues/{leagueId}/players/{playerId}/history", leagueId, faker.getId())
+                            .param("days", days).cookie(ownerCookie))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.name()));
+        }
+        mockMvc.perform(get("/api/leagues/{leagueId}/players/{playerId}/history", leagueId, faker.getId())
+                        .param("days", "1").cookie(ownerCookie))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/leagues/{leagueId}/players/{playerId}/history", leagueId, faker.getId())
+                        .param("days", "90").cookie(ownerCookie))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("이력 404: 이 리그에 등록되지 않은 플레이어면 PLAYER_NOT_IN_LEAGUE, 403: 멤버가 아니면 NOT_LEAGUE_MEMBER, 401: 로그인 안 함")
+    void history_errors() throws Exception {
+        Player faker = addPlayer("Hide on bush");
+
+        mockMvc.perform(get("/api/leagues/{leagueId}/players/{playerId}/history", leagueId, faker.getId() + 999)
+                        .cookie(ownerCookie))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(ErrorCode.PLAYER_NOT_IN_LEAGUE.name()));
+        mockMvc.perform(get("/api/leagues/{leagueId}/players/{playerId}/history", leagueId, faker.getId())
+                        .cookie(outsiderCookie))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.NOT_LEAGUE_MEMBER.name()));
+        mockMvc.perform(get("/api/leagues/{leagueId}/players/{playerId}/history", leagueId, faker.getId()))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

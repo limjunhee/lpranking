@@ -3,23 +3,29 @@ package io.github.limjunhee.lpranking.ranking.controller;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.github.limjunhee.lpranking.ranking.dto.RankingResponse;
+import io.github.limjunhee.lpranking.ranking.dto.ScoreHistoryResponse;
 import io.github.limjunhee.lpranking.ranking.service.RankingService;
+import io.github.limjunhee.lpranking.ranking.service.ScoreHistoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 랭킹 API (명세 §8.4). 로그인이 필요하고, 리그 멤버인지는 서비스가 확인한다.
+ * 랭킹 API (명세 §8.4): 주간 랭킹(T3-1), 점수 이력(T3-2). 로그인이 필요하고, 권한은 서비스가 확인한다.
  */
-@Tag(name = "랭킹", description = "리그 주간 랭킹")
+@Tag(name = "랭킹", description = "리그 주간 랭킹, 플레이어 점수 이력")
 @RestController
 @RequiredArgsConstructor
 public class RankingController {
 
     private final RankingService rankingService;
+    private final ScoreHistoryService scoreHistoryService;
 
     @Operation(summary = "주간 랭킹",
             description = "이번 주 월요일 00:00(한국 시간) 이후 점수 상승량 순위. 리그 멤버만 볼 수 있다. "
@@ -27,5 +33,22 @@ public class RankingController {
     @GetMapping("/api/leagues/{leagueId}/ranking")
     public RankingResponse getWeeklyRanking(@AuthenticationPrincipal Long userId, @PathVariable Long leagueId) {
         return rankingService.getWeeklyRanking(userId, leagueId);
+    }
+
+    /**
+     * days는 1~90. 벗어나면 몰래 고치지 않고 400(INVALID_INPUT)으로 알려 준다.
+     * 파라미터의 @Min·@Max는 Spring MVC의 메서드 검증이 확인하고, 실패하면 GlobalExceptionHandler가 INVALID_INPUT으로 바꾼다.
+     */
+    @Operation(summary = "점수 이력",
+            description = "최근 days일(기본 30, 최대 90) 점수 변화를 시간순으로. 리그 멤버만, 이 리그에 등록된 플레이어만 볼 수 있다. "
+                    + "기간 시작 직전 기록이 있으면 기간 시작 시각의 점으로 맨 앞에 넣는다.")
+    @GetMapping("/api/leagues/{leagueId}/players/{playerId}/history")
+    public ScoreHistoryResponse getScoreHistory(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long leagueId,
+            @PathVariable Long playerId,
+            @RequestParam(defaultValue = "" + ScoreHistoryService.DEFAULT_DAYS)
+            @Min(1) @Max(ScoreHistoryService.MAX_DAYS) int days) {
+        return scoreHistoryService.getHistory(userId, leagueId, playerId, days);
     }
 }
