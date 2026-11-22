@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { getErrorMessage } from '../api/client.js'
 import { createLeague } from '../api/league.js'
 import { LEAGUE_NAME_MAX, MAX_OWNED_LEAGUES } from '../constants.js'
-import ErrorAlert from './ErrorAlert.jsx'
 import FormField from './FormField.jsx'
 import SubmitButton from './SubmitButton.jsx'
 
@@ -12,11 +11,12 @@ import SubmitButton from './SubmitButton.jsx'
  * - 이름은 앞뒤 공백을 지우고, 비었거나 30자를 넘으면 화면에서 바로 알려 준다 (서버와 같은 규칙)
  * - 만든 개수 안내만 하고 버튼은 막지 않는다. 5개를 넘으면 서버의 LEAGUE_LIMIT_EXCEEDED 메시지를 보여 준다
  * - 성공하면 입력 칸을 비우고 onCreated(응답)를 부른다. 목록 화면에 머문다 (사용자 결정)
+ * - 서버 오류는 폼 안이 아니라 onError로 넘겨 화면 위쪽 안내 자리에 보여 준다 (성공 안내와 같은 자리, 사용자 결정).
+ *   입력 칸 자체의 문제(빈 칸 등)는 그 칸 바로 아래에 보여 준다
  */
-export default function CreateLeagueForm({ ownedCount, onCreated, onSubmitStart }) {
+export default function CreateLeagueForm({ ownedCount, onCreated, onError, onSubmitStart }) {
   const [name, setName] = useState('')
   const [fieldError, setFieldError] = useState('')
-  const [serverError, setServerError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   const handleSubmit = async (event) => {
@@ -25,7 +25,6 @@ export default function CreateLeagueForm({ ownedCount, onCreated, onSubmitStart 
       return
     }
     const trimmed = name.trim()
-    setServerError('')
     if (!trimmed) {
       setFieldError('리그 이름을 입력해 주세요.')
       return
@@ -43,7 +42,7 @@ export default function CreateLeagueForm({ ownedCount, onCreated, onSubmitStart 
       setName('')
       onCreated(created)
     } catch (error) {
-      setServerError(getErrorMessage(error))
+      onError(`리그를 만들지 못했습니다: ${getErrorMessage(error)}`)
     } finally {
       setSubmitting(false)
     }
@@ -55,7 +54,6 @@ export default function CreateLeagueForm({ ownedCount, onCreated, onSubmitStart 
       <p className="mb-3 text-xs text-gray-500">
         리그는 최대 {MAX_OWNED_LEAGUES}개까지 만들 수 있습니다 (지금 {ownedCount}개)
       </p>
-      <ErrorAlert message={serverError} />
       <FormField
         id="leagueName"
         label="리그 이름"

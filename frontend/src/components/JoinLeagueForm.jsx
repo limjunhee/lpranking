@@ -2,7 +2,6 @@ import { useState } from 'react'
 
 import { getErrorMessage } from '../api/client.js'
 import { joinLeague } from '../api/league.js'
-import ErrorAlert from './ErrorAlert.jsx'
 import FormField from './FormField.jsx'
 import SubmitButton from './SubmitButton.jsx'
 
@@ -11,11 +10,12 @@ import SubmitButton from './SubmitButton.jsx'
  * - 입력하는 대로 대문자로 바꾸고, 보낼 때 앞뒤 공백을 지운다 (서버도 같은 정리를 한다, T1-5)
  * - 길이 검사는 하지 않는다. 틀린 코드는 서버의 "유효하지 않은 초대 코드입니다."(404), 이미 참가한 리그는 409 메시지
  * - 성공하면 입력 칸을 비우고 onJoined(리그 상세 응답)를 부른다. 목록 화면에 머문다 (사용자 결정)
+ * - 서버 오류는 폼 안이 아니라 onError로 넘겨 화면 위쪽 안내 자리에 보여 준다 (성공 안내와 같은 자리, 사용자 결정).
+ *   입력 칸 자체의 문제(빈 칸 등)는 그 칸 바로 아래에 보여 준다
  */
-export default function JoinLeagueForm({ onJoined, onSubmitStart }) {
+export default function JoinLeagueForm({ onJoined, onError, onSubmitStart }) {
   const [code, setCode] = useState('')
   const [fieldError, setFieldError] = useState('')
-  const [serverError, setServerError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   const handleSubmit = async (event) => {
@@ -24,7 +24,6 @@ export default function JoinLeagueForm({ onJoined, onSubmitStart }) {
       return
     }
     const trimmed = code.trim()
-    setServerError('')
     if (!trimmed) {
       setFieldError('초대 코드를 입력해 주세요.')
       return
@@ -38,7 +37,7 @@ export default function JoinLeagueForm({ onJoined, onSubmitStart }) {
       setCode('')
       onJoined(joined)
     } catch (error) {
-      setServerError(getErrorMessage(error))
+      onError(`참가하지 못했습니다: ${getErrorMessage(error)}`)
     } finally {
       setSubmitting(false)
     }
@@ -48,7 +47,6 @@ export default function JoinLeagueForm({ onJoined, onSubmitStart }) {
     <form onSubmit={handleSubmit} noValidate className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
       <h2 className="mb-1 font-semibold">초대 코드로 참가</h2>
       <p className="mb-3 text-xs text-gray-500">친구에게 받은 8자리 코드를 입력하세요</p>
-      <ErrorAlert message={serverError} />
       <FormField
         id="inviteCode"
         label="초대 코드"

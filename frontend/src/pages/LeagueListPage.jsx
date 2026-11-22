@@ -14,13 +14,16 @@ import SuccessAlert from '../components/SuccessAlert.jsx'
  * - 아래: 내가 참가한 리그 카드 (서버 순서 = 참가한 순서). 카드를 누르면 리그 상세
  * - 만들기·참가에 성공하면 이 화면에 머물면서 목록을 다시 불러오고 안내를 띄운다 (사용자 결정).
  *   만들었을 때는 친구에게 보낼 초대 코드를 안내에 함께 보여 준다.
+ * - 두 폼의 결과(성공은 초록, 서버 오류는 빨강)는 위쪽 한 자리에 보여 준다 (사용자 결정).
+ *   폼 안에 오류를 띄우면 두 카드 높이가 달라지고 성공 안내와 위치가 달라 눈이 왔다 갔다 하기 때문.
  */
 export default function LeagueListPage() {
   const [leagues, setLeagues] = useState([])
   // 'loading': 처음 불러오는 중, 'ready': 불러옴, 'error': 실패
   const [loadStatus, setLoadStatus] = useState('loading')
   const [loadError, setLoadError] = useState('')
-  const [notice, setNotice] = useState(null)
+  // 위쪽 안내 한 자리: { type: 'success' | 'error', content }
+  const [message, setMessage] = useState(null)
 
   const loadLeagues = useCallback(async () => {
     try {
@@ -42,22 +45,30 @@ export default function LeagueListPage() {
   }
 
   const handleCreated = (created) => {
-    setNotice(
-      <>
-        새 리그를 만들었습니다: <strong className="break-all">{created.name}</strong>. 친구에게 보낼 초대 코드:{' '}
-        <span className="font-mono font-semibold">{created.inviteCode}</span>
-      </>,
-    )
+    setMessage({
+      type: 'success',
+      content: (
+        <>
+          새 리그를 만들었습니다: <strong className="break-all">{created.name}</strong>. 친구에게 보낼 초대 코드:{' '}
+          <span className="font-mono font-semibold">{created.inviteCode}</span>
+        </>
+      ),
+    })
     loadLeagues()
   }
 
   const handleJoined = (joined) => {
-    setNotice(<>리그에 참가했습니다: <strong className="break-all">{joined.name}</strong></>)
+    setMessage({
+      type: 'success',
+      content: <>리그에 참가했습니다: <strong className="break-all">{joined.name}</strong></>,
+    })
     loadLeagues()
   }
 
+  const handleError = (text) => setMessage({ type: 'error', content: text })
+
   // 새로 제출을 시작하면 지난 안내는 지운다
-  const clearNotice = () => setNotice(null)
+  const clearMessage = () => setMessage(null)
 
   const ownedCount = leagues.filter((league) => league.isOwner).length
 
@@ -65,11 +76,13 @@ export default function LeagueListPage() {
     <section>
       <h1 className="mb-4 text-xl font-bold">내 리그</h1>
 
-      <SuccessAlert>{notice}</SuccessAlert>
+      {message?.type === 'success' && <SuccessAlert>{message.content}</SuccessAlert>}
+      {message?.type === 'error' && <ErrorAlert message={message.content} />}
 
       <div className="mb-8 grid gap-4 md:grid-cols-2">
-        <CreateLeagueForm ownedCount={ownedCount} onCreated={handleCreated} onSubmitStart={clearNotice} />
-        <JoinLeagueForm onJoined={handleJoined} onSubmitStart={clearNotice} />
+        <CreateLeagueForm ownedCount={ownedCount} onCreated={handleCreated} onError={handleError}
+          onSubmitStart={clearMessage} />
+        <JoinLeagueForm onJoined={handleJoined} onError={handleError} onSubmitStart={clearMessage} />
       </div>
 
       <h2 className="mb-3 font-semibold">참가한 리그</h2>
