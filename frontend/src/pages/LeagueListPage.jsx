@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 
 import { getErrorMessage } from '../api/client.js'
 import { fetchMyLeagues } from '../api/league.js'
@@ -16,14 +17,26 @@ import SuccessAlert from '../components/SuccessAlert.jsx'
  *   만들었을 때는 친구에게 보낼 초대 코드를 안내에 함께 보여 준다.
  * - 두 폼의 결과(성공은 초록, 서버 오류는 빨강)는 위쪽 한 자리에 보여 준다 (사용자 결정).
  *   폼 안에 오류를 띄우면 두 카드 높이가 달라지고 성공 안내와 위치가 달라 눈이 왔다 갔다 하기 때문.
+ * - 다른 화면이 넘겨준 안내(state.flash, 예: 리그 상세에서 "리그를 삭제했습니다")도 같은 자리에 보여 준다 (T3-6).
  */
 export default function LeagueListPage() {
   const [leagues, setLeagues] = useState([])
   // 'loading': 처음 불러오는 중, 'ready': 불러옴, 'error': 실패
   const [loadStatus, setLoadStatus] = useState('loading')
   const [loadError, setLoadError] = useState('')
+  const location = useLocation()
+  const navigate = useNavigate()
   // 위쪽 안내 한 자리: { type: 'success' | 'error', content }
-  const [message, setMessage] = useState(null)
+  const [message, setMessage] = useState(() =>
+    location.state?.flash ? { type: 'success', content: location.state.flash } : null,
+  )
+
+  // 넘겨받은 안내는 한 번만 보여 준다: 주소의 state를 지워서 새로고침하면 다시 나오지 않게
+  useEffect(() => {
+    if (location.state?.flash) {
+      navigate(location.pathname, { replace: true, state: null })
+    }
+  }, [location.pathname, location.state, navigate])
 
   const loadLeagues = useCallback(async () => {
     try {

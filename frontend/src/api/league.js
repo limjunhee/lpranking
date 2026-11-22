@@ -19,3 +19,27 @@ export async function joinLeague(inviteCode) {
   const { data } = await client.post('/leagues/join', { inviteCode })
   return data
 }
+
+/** 리그 상세 (멤버만). 응답: { id, name, inviteCode, isOwner, memberCount, players: [{ playerId, riotId }] } */
+export async function fetchLeague(leagueId) {
+  const { data } = await client.get(`/leagues/${leagueId}`)
+  return data
+}
+
+/** 리그 삭제 (리그장만). 플레이어 등록·참가 기록도 함께 지워진다 */
+export async function deleteLeague(leagueId) {
+  await client.delete(`/leagues/${leagueId}`)
+}
+
+// 플레이어 API (명세 §8.3)
+
+/** Riot ID 등록 (멤버만, 리그당 20명). 서버가 Riot에 물어보므로 몇 초 걸릴 수 있다. 응답: { playerId, riotId } */
+export async function registerPlayer(leagueId, gameName, tagLine) {
+  const { data } = await client.post(`/leagues/${leagueId}/players`, { gameName, tagLine })
+  return data
+}
+
+/** 등록 해제 (리그장만). 플레이어의 랭크 기록은 남는다 */
+export async function removePlayer(leagueId, playerId) {
+  await client.delete(`/leagues/${leagueId}/players/${playerId}`)
+}

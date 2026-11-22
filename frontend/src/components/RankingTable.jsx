@@ -1,0 +1,72 @@
+import { formatDelta } from '../format.js'
+
+/** 상승량 색: 상승 초록, 하락 빨강, 0과 배치 전은 회색 (명세 §9.4) */
+function deltaClass(delta) {
+  if (delta > 0) {
+    return 'text-green-600'
+  }
+  if (delta < 0) {
+    return 'text-red-600'
+  }
+  return 'text-gray-400'
+}
+
+/**
+ * 주간 랭킹 표 (명세 §9.4): 순위, Riot ID, 티어, 이번 주 상승량.
+ * - 배치 전(UNRANKED)은 순위·상승량이 "-"이고 서버가 맨 뒤에 보내 준다
+ * - 리그장이면 줄마다 삭제 버튼 칸이 붙는다 (실제 권한은 백엔드가 확인)
+ * - 좁은 화면: 칸 여백을 줄이고, 제목·삭제 버튼은 줄바꿈하지 않고, Riot ID는 띄어쓰기에서 먼저 줄바꿈한다.
+ *   그래도 넘치면 표만 가로로 밀어서 본다(overflow-x-auto)
+ * - 절대 점수(score)는 보여 주지 않는다. 사람이 보기엔 티어 글자가 쉽다
+ */
+export default function RankingTable({ rankings, isOwner, removingPlayerId, onRemove }) {
+  if (rankings.length === 0) {
+    return (
+      <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
+        아직 등록된 플레이어가 없습니다. 아래에서 Riot ID를 등록해 보세요.
+      </p>
+    )
+  }
+
+  return (
+    <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+      <table className="w-full text-sm">
+        <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs whitespace-nowrap text-gray-500">
+          <tr>
+            <th scope="col" className="px-2 py-2 sm:px-3 text-center">순위</th>
+            <th scope="col" className="px-2 py-2 sm:px-3">Riot ID</th>
+            <th scope="col" className="px-2 py-2 sm:px-3">티어</th>
+            <th scope="col" className="px-2 py-2 sm:px-3 text-right">이번 주</th>
+            {isOwner && <th scope="col" className="px-2 py-2 sm:px-3"><span className="sr-only">삭제</span></th>}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-100">
+          {rankings.map((entry) => (
+            <tr key={entry.playerId}>
+              <td className="px-2 py-2 sm:px-3 text-center font-semibold">{entry.rank ?? '-'}</td>
+              <td className="px-2 py-2 sm:px-3 break-words">{entry.riotId}</td>
+              <td className={`px-2 py-2 sm:px-3 whitespace-nowrap ${entry.status === 'UNRANKED' ? 'text-gray-400' : ''}`}>
+                {entry.tierDisplay}
+              </td>
+              <td className={`px-2 py-2 sm:px-3 text-right font-semibold whitespace-nowrap ${deltaClass(entry.weeklyDelta)}`}>
+                {formatDelta(entry.weeklyDelta)}
+              </td>
+              {isOwner && (
+                <td className="px-2 py-2 sm:px-3 text-right">
+                  <button
+                    type="button"
+                    onClick={() => onRemove(entry)}
+                    disabled={removingPlayerId === entry.playerId}
+                    className="rounded border border-gray-300 px-2 py-0.5 text-xs whitespace-nowrap text-gray-600 hover:border-red-300 hover:text-red-600 disabled:opacity-50"
+                  >
+                    삭제
+                  </button>
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
