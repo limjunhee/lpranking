@@ -60,6 +60,20 @@ export function AuthProvider({ children }) {
     return me
   }, [])
 
+  /**
+   * 회원가입 후 바로 로그인한다 (T3-4). 가입 API는 로그인 쿠키를 주지 않으므로 같은 이메일·비밀번호로 로그인을 한 번 더 부른다.
+   * 가입이 실패하면 그 에러를, 가입은 됐는데 로그인이 실패하면 signedUp 표시를 붙인 에러를 던진다(화면이 로그인 화면으로 안내).
+   */
+  const signup = useCallback(async (email, password, nickname) => {
+    await authApi.signup(email, password, nickname)
+    try {
+      return await login(email, password)
+    } catch (error) {
+      error.signedUp = true
+      throw error
+    }
+  }, [login])
+
   /** 로그아웃: 서버 요청이 실패해도(이미 로그인이 풀린 경우 등) 화면의 로그인 상태는 지운다 */
   const logout = useCallback(async () => {
     try {
@@ -69,12 +83,15 @@ export function AuthProvider({ children }) {
     }
   }, [clearUser])
 
-  const value = useMemo(() => ({ user, status, login, logout }), [user, status, login, logout])
+  const value = useMemo(
+    () => ({ user, status, login, signup, logout }),
+    [user, status, login, signup, logout],
+  )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
-/** 어느 화면에서든 const { user, status, login, logout } = useAuth() 로 꺼내 쓴다 */
+/** 어느 화면에서든 const { user, status, login, signup, logout } = useAuth() 로 꺼내 쓴다 */
 export function useAuth() {
   const context = useContext(AuthContext)
   if (context === null) {

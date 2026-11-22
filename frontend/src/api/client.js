@@ -40,17 +40,27 @@ client.interceptors.response.use(
   },
 )
 
+const CONNECTION_FAILED_MESSAGE = '서버와 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'
+
+/**
+ * 백엔드에 닿지 못했을 때 중간 서버(개발: Vite 프록시, 운영: Nginx)가 대신 돌려주는 상태 코드.
+ * 백엔드가 꺼져 있어도 브라우저와 중간 서버의 연결은 살아 있어서 "응답 없음"이 아니라 이 코드가 온다 (트러블슈팅 T3-3 #1).
+ */
+const GATEWAY_ERROR_STATUSES = [502, 503, 504]
+
 /**
  * 에러에서 사용자에게 보여 줄 메시지를 꺼낸다 (명세 §9.2 "에러 응답의 message를 그대로 보여준다").
- * 백엔드는 모든 에러를 { code, message } 형식으로 보낸다. 응답이 없으면(서버가 꺼짐 등) 연결 실패로 안내한다.
+ * - 백엔드는 모든 에러를 { code, message } 형식으로 보낸다 → 그 message (백엔드의 503 RIOT_RATE_LIMITED도 여기)
+ * - 응답이 아예 없거나, 중간 서버의 502·503·504(message 없음)면 → 연결 실패 안내
  */
 export function getErrorMessage(error) {
   const message = error?.response?.data?.message
   if (message) {
     return message
   }
-  if (!error?.response) {
-    return '서버와 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'
+  const status = error?.response?.status
+  if (!error?.response || GATEWAY_ERROR_STATUSES.includes(status)) {
+    return CONNECTION_FAILED_MESSAGE
   }
   return '알 수 없는 오류가 발생했습니다.'
 }

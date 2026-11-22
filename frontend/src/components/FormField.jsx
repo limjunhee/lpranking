@@ -1,0 +1,30 @@
+/**
+ * 라벨 + 입력 칸 + (있으면) 칸 아래 오류 문구.
+ * 나머지 속성(type, value, onChange, autoComplete 등)은 그대로 input에 넘긴다.
+ * aria-invalid·aria-describedby: 화면 낭독기가 어느 칸이 왜 틀렸는지 읽을 수 있게 한다.
+ */
+export default function FormField({ id, label, error, ...inputProps }) {
+  const errorId = `${id}-error`
+  return (
+    <div className="mb-4">
+      <label htmlFor={id} className="mb-1 block text-sm font-medium">
+        {label}
+      </label>
+      <input
+        id={id}
+        name={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        className={`w-full rounded border px-3 py-2 text-sm outline-none focus:ring-2 ${
+          error ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-blue-200'
+        }`}
+        {...inputProps}
+      />
+      {error && (
+        <p id={errorId} className="mt-1 text-xs text-red-600">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}

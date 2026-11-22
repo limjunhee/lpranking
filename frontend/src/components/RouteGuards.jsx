@@ -23,16 +23,19 @@ export function RequireAuth() {
 
 /**
  * 로그인 안 한 사람만 보는 페이지 묶음 (/login, /signup).
- * 이미 로그인했으면 내 리그 목록(/)으로 보낸다.
+ * 로그인 상태가 되면(이미 로그인했거나, 방금 로그인·가입에 성공하면) 여기서 페이지를 옮긴다:
+ * RequireAuth가 담아 둔 원래 주소(state.from)가 있으면 그리로, 없으면 내 리그 목록(/)으로 (명세 §10 T3-4 "로그인 후 리그 목록으로").
+ * 로그인 화면이 직접 이동하지 않고 여기 한 곳에서만 옮겨서, 두 번 이동하는 일이 없다.
  */
 export function PublicOnly() {
   const { status } = useAuth()
+  const location = useLocation()
 
   if (status === 'loading') {
     return <LoadingScreen />
   }
   if (status === 'authenticated') {
-    return <Navigate to="/" replace />
+    return <Navigate to={location.state?.from ?? '/'} replace />
   }
   return <Outlet />
 }
