@@ -1,7 +1,5 @@
 package io.github.limjunhee.lpranking.league.service;
 
-import java.text.Collator;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -163,7 +161,7 @@ public class LeagueService {
     private LeagueDetailResponse toDetailResponse(League league, Long userId) {
         List<LeaguePlayerResponse> players = leaguePlayerRepository.findAllWithPlayerByLeagueId(league.getId()).stream()
                 .map(LeaguePlayer::getPlayer)
-                .sorted(riotIdOrder())
+                .sorted(Player.riotIdOrder())
                 .map(player -> new LeaguePlayerResponse(player.getId(), player.getRiotId()))
                 .toList();
 
@@ -174,22 +172,6 @@ public class LeagueService {
                 league.isOwnedBy(userId),
                 leagueUserRepository.countByLeagueId(league.getId()),
                 players);
-    }
-
-    /**
-     * 리그 상세의 플레이어 정렬: Riot ID 이름순 (게임 이름 → 태그 → id).
-     * Collator(한국어): 영문은 대소문자 구분 없이 알파벳순(Apple, banana, Cherry), 한글은 가나다순으로 놓는다.
-     * 그냥 문자열 비교(String.compareTo)를 쓰면 대문자가 모두 소문자보다 앞에 온다(Cherry가 apple보다 앞).
-     * SECONDARY 강도: 대소문자만 다른 이름(Apple, apple)은 같은 이름으로 보고 태그로 순서를 정한다.
-     * DB의 ORDER BY 대신 여기서 정렬하는 이유: 결과가 DB 정렬 규칙(collation) 설정에 따라 달라지지 않게. 리그당 최대 20명이라 부담이 없다.
-     * Collator는 여러 스레드가 함께 쓰기에 안전하지 않을 수 있어서, 정렬할 때마다 새로 만든다.
-     */
-    private static Comparator<Player> riotIdOrder() {
-        Collator collator = Collator.getInstance(Locale.KOREAN);
-        collator.setStrength(Collator.SECONDARY);
-        return Comparator.comparing(Player::getGameName, collator)
-                .thenComparing(Player::getTagLine, collator)
-                .thenComparing(Player::getId);
     }
 
     /**

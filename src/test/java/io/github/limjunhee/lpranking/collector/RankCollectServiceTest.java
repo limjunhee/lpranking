@@ -152,6 +152,28 @@ class RankCollectServiceTest {
         assertThat(rankCollectService.collect(playerId)).isEqualTo(RankCollectResult.UNRANKED);
     }
 
+    @Test
+    @DisplayName("솔로랭크가 있었는지를 남긴다: 시즌 초기화로 배치 중이 되면 '지금 배치 중', 다시 랭크가 나오면 해제 (T3-1)")
+    void soloRanked_tracksCurrentState() {
+        assertThat(player().getSoloRanked()).isNull(); // 아직 확인 전
+        assertThat(player().isCurrentlyUnranked()).isFalse();
+
+        givenRiotEntries(entry(SOLO, "GOLD", "II", 50, 20, 15));
+        rankCollectService.collect(playerId);
+        assertThat(player().isCurrentlyUnranked()).isFalse();
+
+        // 시즌 초기화: 솔로랭크 항목이 사라진다. 지난 시즌 스냅샷은 그대로 남는다
+        givenRiotEntries();
+        rankCollectService.collect(playerId);
+        assertThat(player().isCurrentlyUnranked()).isTrue();
+        assertThat(rankSnapshotRepository.count()).isEqualTo(1);
+
+        // 같은 값이 다시 나와도(UNCHANGED) 랭크가 있으므로 해제한다
+        givenRiotEntries(entry(SOLO, "GOLD", "II", 50, 20, 15));
+        assertThat(rankCollectService.collect(playerId)).isEqualTo(RankCollectResult.UNCHANGED);
+        assertThat(player().isCurrentlyUnranked()).isFalse();
+    }
+
     // ===== 마스터 이상 =====
 
     @Test

@@ -79,8 +79,9 @@ public class RankCollectService {
     private RankCollectResult save(Long playerId, Optional<SoloRank> soloRank, LocalDateTime now) {
         Player player = playerRepository.findById(playerId)
                 .orElseThrow(() -> new IllegalArgumentException("플레이어가 없습니다: " + playerId));
-        // Riot 조회에 성공했으므로, 값이 그대로여도 배치 전이어도 "마지막으로 확인한 시각"을 갱신한다
-        player.markFetched(now);
+        // Riot 조회에 성공했으므로, 값이 그대로여도 배치 전이어도 "마지막으로 확인한 시각"을 갱신한다.
+        // 솔로랭크가 있었는지도 같이 남긴다: 시즌 초기화로 배치 중이면 주간 랭킹에서 UNRANKED로 보여 준다 (T3-1)
+        player.markFetched(now, soloRank.isPresent());
 
         if (soloRank.isEmpty()) {
             return RankCollectResult.UNRANKED;

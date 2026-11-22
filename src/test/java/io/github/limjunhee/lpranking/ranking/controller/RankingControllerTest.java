@@ -1,0 +1,163 @@
+package io.github.limjunhee.lpranking.ranking.controller;
+
+import static org.mockito.BDDMockito.given;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.LocalDateTime;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+
+import io.github.limjunhee.lpranking.global.config.ClockConfig;
+import io.github.limjunhee.lpranking.global.exception.ErrorCode;
+import io.github.limjunhee.lpranking.global.security.CookieUtil;
+import io.github.limjunhee.lpranking.global.security.JwtProvider;
+import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
+import io.github.limjunhee.lpranking.league.entity.LeaguePlayer;
+import io.github.limjunhee.lpranking.league.repository.LeaguePlayerRepository;
+import io.github.limjunhee.lpranking.league.repository.LeagueRepository;
+import io.github.limjunhee.lpranking.league.service.LeagueService;
+import io.github.limjunhee.lpranking.player.entity.Division;
+import io.github.limjunhee.lpranking.player.entity.Player;
+import io.github.limjunhee.lpranking.player.entity.RankSnapshot;
+import io.github.limjunhee.lpranking.player.entity.Tier;
+import io.github.limjunhee.lpranking.player.repository.PlayerRepository;
+import io.github.limjunhee.lpranking.player.repository.RankSnapshotRepository;
+import io.github.limjunhee.lpranking.user.entity.User;
+import io.github.limjunhee.lpranking.user.repository.UserRepository;
+import jakarta.servlet.http.Cookie;
+
+/**
+ * 주간 랭킹 API 테스트 (명세 §8.4). 실제 보안 필터 체인을 그대로 거치고, 응답 JSON 모양을 확인한다.
+ * 계산 규칙은 RankingServiceTest에서 자세히 확인한다. "지금"은 2026-11-25(수) 14:00으로 고정한다.
+ */
+@SpringBootTest
+@Transactional
+class RankingControllerTest {
+
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 25, 14, 0);
+
+    @Autowired
+    private WebApplicationContext context;
+    @Autowired
+    private UserRepository userRepository;
+    @Autowired
+    private JwtProvider jwtProvider;
+    @Autowired
+    private LeagueService leagueService;
+    @Autowired
+    private LeagueRepository leagueRepository;
+    @Autowired
+    private LeaguePlayerRepository leaguePlayerRepository;
+    @Autowired
+    private PlayerRepository playerRepository;
+    @Autowired
+    private RankSnapshotRepository rankSnapshotRepository;
+
+    @MockitoBean
+    private Clock clock;
+
+    private MockMvc mockMvc;
+    private User owner;
+    private Cookie ownerCookie;
+    private Cookie outsiderCookie;
+    private Long leagueId;
+
+    @BeforeEach
+    void setUp() {
+        given(clock.instant()).willReturn(NOW.atZone(ClockConfig.SEOUL).toInstant());
+        given(clock.getZone()).willReturn(ClockConfig.SEOUL);
+        mockMvc = MockMvcBuilders.webAppContextSetup(context)
+                .apply(springSecurity())
+                .defaultResponseCharacterEncoding(StandardCharsets.UTF_8)
+                .build();
+
+        owner = userRepository.save(User.create("owner@example.com", "not-used-in-ranking-test", "리그장"));
+        ownerCookie = cookieOf(owner);
+        outsiderCookie = cookieOf(userRepository.save(
+                User.create("outsider@example.com", "not-used-in-ranking-test", "외부인")));
+        leagueId = leagueService.createLeague(owner.getId(), new LeagueCreateRequest("우리 리그")).id();
+    }
+
+    private Cookie cookieOf(User user) {
+        return new Cookie(CookieUtil.ACCESS_TOKEN_COOKIE, jwtProvider.createAccessToken(user.getId()));
+    }
+
+    private Player addPlayer(String gameName) {
+        Player player = playerRepository.save(Player.create("puuid-" + gameName, gameName, "KR1"));
+        leaguePlayerRepository.save(LeaguePlayer.of(leagueRepository.findById(leagueId).orElseThrow(), player, owner));
+        return player;
+    }
+
+    @Test
+    @DisplayName("200: 주 시작·갱신 시각·순위를 명세 형식으로 응답한다. 배치 전은 null 값으로 맨 뒤에 온다")
+    void ranking_ok() throws Exception {
+        Player faker = addPlayer("Hide on bush");
+        rankSnapshotRepository.save(RankSnapshot.soloRank(faker, Tier.GOLD, Division.II, 50, 10, 10, 1450,
+                LocalDateTime.of(2026, 11, 22, 23, 0)));
+        rankSnapshotRepository.save(RankSnapshot.soloRank(faker, Tier.GOLD, Division.I, 20, 11, 10, 1520,
+                LocalDateTime.of(2026, 11, 24, 21, 10)));
+        faker.markFetched(LocalDateTime.of(2026, 11, 25, 13, 20), true);
+        addPlayer("친구닉네임");
+
+        mockMvc.perform(get("/api/leagues/{leagueId}/ranking", leagueId).cookie(ownerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weekStart").value("2026-11-23T00:00:00"))
+                .andExpect(jsonPath("$.updatedAt").value("2026-11-25T13:20:00"))
+                .andExpect(jsonPath("$.rankings.length()").value(2))
+                .andExpect(jsonPath("$.rankings[0].rank").value(1))
+                .andExpect(jsonPath("$.rankings[0].playerId").value(faker.getId()))
+                .andExpect(jsonPath("$.rankings[0].riotId").value("Hide on bush#KR1"))
+                .andExpect(jsonPath("$.rankings[0].status").value("RANKED"))
+                .andExpect(jsonPath("$.rankings[0].tierDisplay").value("골드 1 20LP"))
+                .andExpect(jsonPath("$.rankings[0].tier").value("GOLD"))
+                .andExpect(jsonPath("$.rankings[0].division").value("I"))
+                .andExpect(jsonPath("$.rankings[0].lp").value(20))
+                .andExpect(jsonPath("$.rankings[0].score").value(1520))
+                .andExpect(jsonPath("$.rankings[0].weeklyDelta").value(70))
+                .andExpect(jsonPath("$.rankings[1].rank").isEmpty())
+                .andExpect(jsonPath("$.rankings[1].riotId").value("친구닉네임#KR1"))
+                .andExpect(jsonPath("$.rankings[1].status").value("UNRANKED"))
+                .andExpect(jsonPath("$.rankings[1].tierDisplay").value("배치 전"))
+                .andExpect(jsonPath("$.rankings[1].tier").isEmpty())
+                .andExpect(jsonPath("$.rankings[1].score").isEmpty())
+                .andExpect(jsonPath("$.rankings[1].weeklyDelta").isEmpty());
+    }
+
+    @Test
+    @DisplayName("401: 로그인하지 않으면 볼 수 없다")
+    void ranking_unauthorized() throws Exception {
+        mockMvc.perform(get("/api/leagues/{leagueId}/ranking", leagueId))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.name()));
+    }
+
+    @Test
+    @DisplayName("403: 리그 멤버가 아니면 NOT_LEAGUE_MEMBER")
+    void ranking_forbidden() throws Exception {
+        mockMvc.perform(get("/api/leagues/{leagueId}/ranking", leagueId).cookie(outsiderCookie))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.NOT_LEAGUE_MEMBER.name()));
+    }
+
+    @Test
+    @DisplayName("404: 없는 리그면 LEAGUE_NOT_FOUND")
+    void ranking_notFound() throws Exception {
+        mockMvc.perform(get("/api/leagues/{leagueId}/ranking", leagueId + 999).cookie(ownerCookie))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(ErrorCode.LEAGUE_NOT_FOUND.name()));
+    }
+}

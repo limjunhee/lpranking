@@ -1,0 +1,164 @@
+package io.github.limjunhee.lpranking.ranking.service;
+
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDateTime;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.BinaryOperator;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import io.github.limjunhee.lpranking.global.exception.BusinessException;
+import io.github.limjunhee.lpranking.global.exception.ErrorCode;
+import io.github.limjunhee.lpranking.league.entity.LeaguePlayer;
+import io.github.limjunhee.lpranking.league.repository.LeaguePlayerRepository;
+import io.github.limjunhee.lpranking.league.repository.LeagueRepository;
+import io.github.limjunhee.lpranking.league.repository.LeagueUserRepository;
+import io.github.limjunhee.lpranking.player.entity.Player;
+import io.github.limjunhee.lpranking.player.entity.RankSnapshot;
+import io.github.limjunhee.lpranking.player.repository.RankSnapshotRepository;
+import io.github.limjunhee.lpranking.player.service.TierDisplay;
+import io.github.limjunhee.lpranking.ranking.dto.RankingEntryResponse;
+import io.github.limjunhee.lpranking.ranking.dto.RankingResponse;
+import io.github.limjunhee.lpranking.ranking.dto.RankingStatus;
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 주간 랭킹 (명세 §7.2, §8.4): 이번 주에 점수(절대 점수, §7.1)를 얼마나 올렸는지로 순위를 매긴다.
+ *
+ * 플레이어마다
+ * - current: 가장 최근 스냅샷
+ * - baseline: 주 시작(이번 주 월요일 00:00) 이전의 마지막 스냅샷. 없으면 주 시작 이후 첫 스냅샷 (주 중간 등록자)
+ * - weeklyDelta = current.score − baseline.score
+ *
+ * UNRANKED: 스냅샷이 하나도 없거나, 마지막 수집에서 솔로랭크가 없었던 사람 (시즌 초기화 후 배치 중 등. T3-1에서 명세에 추가)
+ *
+ * 정렬: weeklyDelta 내림차순 → current.score 내림차순 → Riot ID 이름순. UNRANKED는 맨 뒤에 이름순.
+ * 동점이어도 같은 순위를 주지 않고 정렬 순서대로 1, 2, 3을 매긴다 (명세 §7.2 단순화).
+ *
+ * 쿼리 수는 플레이어 수와 관계없이 최대 6번이다: 리그 확인, 멤버 확인, 리그 플레이어(join fetch), 스냅샷 3번 (N+1 방지).
+ */
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class RankingService {
+
+    /** 같은 시각 기록이 둘 이상이면 나중에 저장한 것(id가 큰 것)을 쓴다 (수집기의 "가장 최근 기록"과 같은 기준) */
+    private static final BinaryOperator<RankSnapshot> LATER_SAVED = (a, b) -> a.getId() > b.getId() ? a : b;
+    private static final BinaryOperator<RankSnapshot> EARLIER_SAVED = (a, b) -> a.getId() < b.getId() ? a : b;
+
+    private final LeagueRepository leagueRepository;
+    private final LeagueUserRepository leagueUserRepository;
+    private final LeaguePlayerRepository leaguePlayerRepository;
+    private final RankSnapshotRepository rankSnapshotRepository;
+    private final Clock clock;
+
+    public RankingResponse getWeeklyRanking(Long userId, Long leagueId) {
+        // 리그 멤버만 볼 수 있다. 없는 리그는 404, 멤버가 아니면 403 (명세 §8.4, §8.5)
+        if (!leagueRepository.existsById(leagueId)) {
+            throw new BusinessException(ErrorCode.LEAGUE_NOT_FOUND);
+        }
+        if (!leagueUserRepository.existsByLeagueIdAndUserId(leagueId, userId)) {
+            throw new BusinessException(ErrorCode.NOT_LEAGUE_MEMBER);
+        }
+
+        LocalDateTime weekStart = weekStart(LocalDateTime.now(clock));
+        List<Player> players = leaguePlayerRepository.findAllWithPlayerByLeagueId(leagueId).stream()
+                .map(LeaguePlayer::getPlayer)
+                .toList();
+        if (players.isEmpty()) {
+            return new RankingResponse(weekStart, null, List.of());
+        }
+
+        List<Long> playerIds = players.stream().map(Player::getId).toList();
+        Map<Long, RankSnapshot> latest = byPlayerId(rankSnapshotRepository.findLatestByPlayerIds(playerIds), LATER_SAVED);
+        Map<Long, RankSnapshot> lastBefore = byPlayerId(
+                rankSnapshotRepository.findLastBeforeByPlayerIds(playerIds, weekStart), LATER_SAVED);
+
+        // 지난주 기록은 없고 기록은 있는 사람(이번 주 중간에 처음 수집된 사람)만 이번 주 첫 기록을 찾는다
+        List<Long> newThisWeek = playerIds.stream()
+                .filter(id -> latest.containsKey(id) && !lastBefore.containsKey(id))
+                .toList();
+        Map<Long, RankSnapshot> firstFrom = newThisWeek.isEmpty()
+                ? Map.of()
+                : byPlayerId(rankSnapshotRepository.findFirstFromByPlayerIds(newThisWeek, weekStart), EARLIER_SAVED);
+
+        List<Row> ranked = new ArrayList<>();
+        List<Row> unranked = new ArrayList<>();
+        for (Player player : players) {
+            RankSnapshot current = latest.get(player.getId());
+            if (current == null || player.isCurrentlyUnranked()) {
+                unranked.add(new Row(player, null, null));
+                continue;
+            }
+            RankSnapshot baseline = lastBefore.containsKey(player.getId())
+                    ? lastBefore.get(player.getId())
+                    : firstFrom.getOrDefault(player.getId(), current);
+            ranked.add(new Row(player, current, current.getScore() - baseline.getScore()));
+        }
+
+        ranked.sort(Comparator.comparing(Row::weeklyDelta, Comparator.reverseOrder())
+                .thenComparing(row -> row.current().getScore(), Comparator.reverseOrder())
+                .thenComparing(Row::player, Player.riotIdOrder()));
+        unranked.sort(Comparator.comparing(Row::player, Player.riotIdOrder()));
+
+        List<RankingEntryResponse> rankings = new ArrayList<>(players.size());
+        for (int i = 0; i < ranked.size(); i++) {
+            rankings.add(toRankedEntry(i + 1, ranked.get(i)));
+        }
+        unranked.forEach(row -> rankings.add(toUnrankedEntry(row.player())));
+
+        return new RankingResponse(weekStart, latestFetchedAt(players), rankings);
+    }
+
+    /** 주 시작: 이번 주 월요일 00:00 (명세 §7.2). 월요일 00:00 정각이면 그 시각이 주 시작이다 */
+    static LocalDateTime weekStart(LocalDateTime now) {
+        return now.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay();
+    }
+
+    private static Map<Long, RankSnapshot> byPlayerId(List<RankSnapshot> snapshots, BinaryOperator<RankSnapshot> pick) {
+        return snapshots.stream()
+                .collect(Collectors.toMap(snapshot -> snapshot.getPlayer().getId(), snapshot -> snapshot, pick));
+    }
+
+    /** updatedAt: 리그 플레이어 중 가장 최근 lastFetchedAt (명세 §8.4). 아무도 수집되지 않았으면 null */
+    private static LocalDateTime latestFetchedAt(List<Player> players) {
+        return players.stream()
+                .map(Player::getLastFetchedAt)
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder())
+                .orElse(null);
+    }
+
+    private static RankingEntryResponse toRankedEntry(int rank, Row row) {
+        RankSnapshot current = row.current();
+        return new RankingEntryResponse(
+                rank,
+                row.player().getId(),
+                row.player().getRiotId(),
+                RankingStatus.RANKED,
+                TierDisplay.of(current.getTier(), current.getDivision(), current.getLp()),
+                current.getTier(),
+                current.getDivision(),
+                current.getLp(),
+                current.getScore(),
+                row.weeklyDelta());
+    }
+
+    private static RankingEntryResponse toUnrankedEntry(Player player) {
+        return new RankingEntryResponse(
+                null, player.getId(), player.getRiotId(), RankingStatus.UNRANKED, TierDisplay.UNRANKED,
+                null, null, null, null, null);
+    }
+
+    /** 정렬용 중간 값. UNRANKED면 current·weeklyDelta가 null */
+    private record Row(Player player, RankSnapshot current, Integer weeklyDelta) {
+    }
+}
