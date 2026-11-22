@@ -82,6 +82,18 @@ public class RiotApiClient {
                 .body(RiotAccountResponse.class));
     }
 
+    /**
+     * PUUID로 계정(현재 Riot ID) 조회 (T3-10 닉네임 동기화).
+     * PUUID는 바뀌지 않으므로, 닉네임을 바꾼 사람의 현재 gameName#tagLine을 알아낼 수 있다.
+     * PUUID는 API 키마다 달라서, 다른 키로 얻은 PUUID를 넣으면 Riot이 오류(보통 400)를 돌려준다 → RIOT_API_ERROR.
+     */
+    public RiotAccountResponse getAccountByPuuid(String puuid, RiotRetryPolicy retryPolicy) {
+        return callWithRetry(retryPolicy, () -> accountClient.get()
+                .uri("/riot/account/v1/accounts/by-puuid/{puuid}", puuid)
+                .retrieve()
+                .body(RiotAccountResponse.class));
+    }
+
     /** PUUID로 랭크 정보 조회. 랭크 기록이 없으면 빈 목록 */
     public List<RiotLeagueEntryResponse> getLeagueEntriesByPuuid(String puuid, RiotRetryPolicy retryPolicy) {
         List<RiotLeagueEntryResponse> entries = callWithRetry(retryPolicy, () -> platformClient.get()

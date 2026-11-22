@@ -112,6 +112,40 @@ class RiotApiClientTest {
         assertThat(client.getLeagueEntriesByPuuid("test-puuid", RiotRetryPolicy.BACKGROUND)).isEmpty();
     }
 
+    // ===== PUUID로 계정 조회 (T3-10) =====
+
+    @Test
+    @DisplayName("PUUID로 현재 Riot ID를 조회한다 (asia 주소, X-Riot-Token 헤더)")
+    void getAccountByPuuid_success() {
+        server.expect(once(), requestTo(ACCOUNT_URL + "/riot/account/v1/accounts/by-puuid/test-puuid"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("X-Riot-Token", API_KEY))
+                .andRespond(withSuccess("""
+                        { "puuid": "test-puuid", "gameName": "페이커", "tagLine": "KR1" }
+                        """, MediaType.APPLICATION_JSON));
+
+        RiotAccountResponse account = client.getAccountByPuuid("test-puuid", RiotRetryPolicy.BACKGROUND);
+
+        assertThat(account).isEqualTo(new RiotAccountResponse("test-puuid", "페이커", "KR1"));
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("PUUID 조회: 404는 RIOT_ACCOUNT_NOT_FOUND, 다른 키의 PUUID로 생기는 400은 RIOT_API_ERROR")
+    void getAccountByPuuid_errors() {
+        String url = ACCOUNT_URL + "/riot/account/v1/accounts/by-puuid/test-puuid";
+        server.expect(once(), requestTo(url)).andRespond(withStatus(HttpStatus.NOT_FOUND));
+        server.expect(once(), requestTo(url)).andRespond(withStatus(HttpStatus.BAD_REQUEST));
+
+        assertThatThrownBy(() -> client.getAccountByPuuid("test-puuid", RiotRetryPolicy.BACKGROUND))
+                .isInstanceOf(RiotApiException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.RIOT_ACCOUNT_NOT_FOUND);
+        assertThatThrownBy(() -> client.getAccountByPuuid("test-puuid", RiotRetryPolicy.BACKGROUND))
+                .isInstanceOf(RiotApiException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.RIOT_API_ERROR);
+        server.verify();
+    }
+
     // ===== 404 =====
 
     @Test
