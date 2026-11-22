@@ -1,0 +1,5 @@
+# Docker 빌드 때 이미지 쪽으로 보내는 파일을 실행 jar로만 제한한다 (허용 목록 방식).
+# .vscode/launch.json, 서버의 lpranking.env 같은 비밀값 파일이 실수로 이미지에 들어가지 않게 하기 위해서다.
+*
+!lpranking.jar
+!build/libs/lpranking.jar

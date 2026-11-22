@@ -37,6 +37,9 @@ application-secret.yml
 application-secret.properties
 *.local.yml
 *.local.properties
+# 배포용 (T2-5): 서버 접속 키, 서버 환경 변수 파일. 예시 파일(*.env.example)은 실제 값이 없어서 올린다
+*.pem
+*.env
 
 ### 로그 ###
 *.log

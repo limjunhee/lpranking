@@ -48,3 +48,13 @@ tasks.named('test') {
 	// 테스트는 main()을 거치지 않으므로 테스트 JVM에도 타임존을 고정
 	jvmArgs '-Duser.timezone=Asia/Seoul'
 }
+
+// 배포용 실행 jar 이름을 lpranking.jar로 고정한다. Dockerfile과 배포 안내서가 이 이름을 쓴다 (T2-5)
+tasks.named('bootJar') {
+	archiveFileName = 'lpranking.jar'
+}
+
+// 라이브러리용 일반 jar(-plain.jar)는 쓰지 않으므로 만들지 않는다. build/libs에 실행 jar 하나만 남게
+tasks.named('jar') {
+	enabled = false
+}
