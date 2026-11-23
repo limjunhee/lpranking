@@ -54,7 +54,7 @@ export default function JoinLeagueForm({ onJoined, onError, onSubmitStart }) {
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}
-        placeholder="예: LE5AZBJG"
+        placeholder="예: A1B2C3D4"
         className="font-mono uppercase"
         value={code}
         onChange={(event) => setCode(event.target.value.toUpperCase())}

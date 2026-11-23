@@ -59,7 +59,7 @@ export default function CreateLeagueForm({ ownedCount, onCreated, onError, onSub
         label="리그 이름"
         type="text"
         autoComplete="off"
-        placeholder="예: 우리 동네 솔랭 리그"
+        placeholder="나의 리그"
         value={name}
         onChange={(event) => setName(event.target.value)}
         error={fieldError}
