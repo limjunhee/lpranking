@@ -7,6 +7,7 @@ import { fetchRanking } from '../api/ranking.js'
 import AddPlayerForm from '../components/AddPlayerForm.jsx'
 import ErrorAlert from '../components/ErrorAlert.jsx'
 import InviteCodeBox from '../components/InviteCodeBox.jsx'
+import PlayerHistoryModal from '../components/PlayerHistoryModal.jsx'
 import RankingTable from '../components/RankingTable.jsx'
 import SuccessAlert from '../components/SuccessAlert.jsx'
 import { MAX_PLAYERS_PER_LEAGUE } from '../constants.js'
@@ -20,6 +21,7 @@ import { formatDateTime, formatWeekStart } from '../format.js'
  * - 결과 안내는 위쪽 한 자리 (성공 초록, 오류 빨강) — T3-5와 같은 방식
  * - 멤버가 아니면(403) 또는 없는 리그면(404) 그 메시지와 "내 리그로" 링크만 보여 준다.
  *   화면 이동(RequireAuth)은 로그인만 보고, 실제 권한은 백엔드가 판단한다 (명세 §9.2)
+ * - 랭킹 표의 줄을 누르면 그 플레이어의 점수 이력 그래프 모달(T3-7)
  * - 자동 새로고침은 하지 않는다. 화면을 열 때와 등록·삭제 직후에만 불러온다 (수집이 10분마다라 이득이 작음)
  */
 export default function LeagueDetailPage() {
@@ -35,6 +37,10 @@ export default function LeagueDetailPage() {
   const [message, setMessage] = useState(null)
   const [removingPlayerId, setRemovingPlayerId] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  // 이력 그래프를 보고 있는 플레이어 (랭킹 표의 한 줄). null이면 모달 닫힘
+  const [selectedPlayer, setSelectedPlayer] = useState(null)
+  // 모달이 Esc 처리를 매번 다시 걸지 않도록 같은 함수를 유지한다
+  const closeHistory = useCallback(() => setSelectedPlayer(null), [])
 
   // 리그 상세와 랭킹을 동시에 불러온다
   const load = useCallback(async () => {
@@ -182,6 +188,7 @@ export default function LeagueDetailPage() {
           isOwner={league.isOwner}
           removingPlayerId={removingPlayerId}
           onRemove={handleRemove}
+          onSelect={setSelectedPlayer}
         />
       </div>
 
@@ -193,6 +200,10 @@ export default function LeagueDetailPage() {
           onSubmitStart={clearMessage}
         />
       </div>
+
+      {selectedPlayer && (
+        <PlayerHistoryModal leagueId={leagueId} player={selectedPlayer} onClose={closeHistory} />
+      )}
 
       {league.isOwner && (
         <div className="rounded-lg border border-red-200 bg-white p-4">
