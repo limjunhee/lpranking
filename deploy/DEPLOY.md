@@ -1,6 +1,7 @@
-# LPRanking 1차 배포 안내 (T2-5)
+# LPRanking 배포 안내 (T2-5 1차 배포, T3-8 운영 공개)
 
-> Spring Boot만 AWS에 올려서 **서버에서 랭크 수집기를 계속 돌리는 것**이 목표다. React 화면·Nginx·HTTPS는 T3-8에서 한다.
+> **T2-5(①~⑪)**: Spring Boot만 AWS에 올려 서버에서 랭크 수집기를 돌린다.
+> **T3-8(Ⓐ~Ⓚ, 아래쪽)**: 화면(React)·Nginx·HTTPS를 붙여 `https://lpranking.duckdns.org`로 공개한다. 이미 T2-5를 마친 서버에 이어서 한다.
 > 리전: **아시아 태평양(시드니) `ap-southeast-2`** (무료 플랜에서는 프로젝트가 시드니에 묶여 있다).
 > AWS 콘솔 화면의 메뉴 이름은 조금씩 바뀔 수 있다. 이름이 다르면 비슷한 항목을 찾는다.
 > **비밀값(비밀번호·키·.pem 파일)은 이 문서, 채팅, 스크린샷, Git 어디에도 넣지 않는다.**
@@ -194,23 +195,43 @@ docker run -it --rm mysql:8.4 mysql -h <RDS 엔드포인트> -u lpranking -p lpr
 
 ---
 
-## 다시 배포할 때
+## 다시 배포할 때 (T3-8 이후 기준)
+
+T3-8부터 서버 주소는 탄력적 IP로 고정이고, Spring Boot는 **서버 안(127.0.0.1)에만** 연다.
+
+**백엔드만 바뀐 경우**
 
 ```powershell
-# 내 PC
+# 내 PC (C:\lpranking)
 .\gradlew clean bootJar
-scp -i $key build\libs\lpranking.jar ec2-user@<퍼블릭 IPv4>:~/lpranking/app/
+scp -i $key build\libs\lpranking.jar ec2-user@<탄력적 IP>:~/lpranking/app/
 ```
 
 ```bash
-# 서버 (태그 번호를 하나씩 올린다)
+# 서버 (태그 번호를 하나씩 올린다: 지금 몇 번인지는 docker images 로 확인)
 cd ~/lpranking/app
-docker build -t lpranking:2 .
+docker build -t lpranking:4 .
 docker rm -f lpranking
 docker run -d --name lpranking --restart unless-stopped \
-  --env-file ~/lpranking/lpranking.env -p 8080:8080 lpranking:2
+  --env-file ~/lpranking/lpranking.env -p 127.0.0.1:8080:8080 lpranking:4
 docker image prune -f
 ```
+
+**화면만 바뀐 경우**
+
+```powershell
+# 내 PC (C:\lpranking\frontend)
+npm run build
+scp -i $key -r dist ec2-user@<탄력적 IP>:~/lpranking/web-new
+```
+
+```bash
+# 서버: 새 파일로 통째로 바꾼다 (Nginx는 다시 켤 필요 없음)
+sudo rm -rf /usr/share/nginx/lpranking
+sudo mv ~/lpranking/web-new /usr/share/nginx/lpranking
+```
+
+- 바로 반영된다. 화면이 그대로면 브라우저에서 `Ctrl+F5`.
 
 ## 자주 나는 문제
 
@@ -223,10 +244,174 @@ docker image prune -f
 | 수집 로그에 `Riot API 키가 거부되어` | `RIOT_API_KEY`가 틀리거나 개발 키 | 개인 키로 바꾸고 `docker rm -f` → `docker run` 다시 |
 | 앱이 바로 꺼지고 `WeakKeyException` | `JWT_SECRET`이 32바이트보다 짧음 | `openssl rand -base64 32` 값을 그대로 넣었는지 확인 |
 | Swagger에서 로그인해도 401 | `COOKIE_SECURE=true`인데 HTTP로 접속 | T3-8(HTTPS) 전까지는 `false` |
+| (T3-8) `https://`가 안 열림, 연결 시간 초과 | 보안 그룹에 443 규칙이 없음 | Ⓓ의 HTTPS(443) 규칙 확인 |
+| (T3-8) certbot이 `Timeout during connect`·`unauthorized` | 도메인이 아직 탄력적 IP를 가리키지 않거나 80번이 막힘 | `nslookup lpranking.duckdns.org`가 탄력적 IP인지, Ⓓ의 HTTP(80) 규칙, `sudo nginx -t` |
+| (T3-8) `dnf`에 `python3-certbot-nginx`가 없다고 나옴 | 저장소에 패키지가 없는 경우 | Ⓗ 아래의 "패키지가 없을 때" 방법 |
+| (T3-8) 화면은 뜨는데 "서버와 연결할 수 없습니다" | Spring 컨테이너가 꺼졌거나 127.0.0.1:8080으로 안 열림 | `docker ps`, `docker logs lpranking`, `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/api/auth/me`(401이면 정상) |
+| (T3-8) 로그인은 되는데 새로고침하면 다시 로그인 화면 | `COOKIE_SECURE=true`인데 `http://`로 접속 | 항상 `https://`로. 80번은 HTTPS로 자동 이동하게 되어 있음(Ⓗ의 `--redirect`) |
+| (T3-8) `/leagues/3`에서 새로고침하면 404 | Nginx의 `try_files`가 없음 | `deploy/nginx/lpranking.conf` 그대로 올렸는지, `sudo nginx -t`, `sudo systemctl reload nginx` |
 
 ## 비용과 정리
+
+- (T3-8) 탄력적 IP와 공인 IPv4 주소는 시간당 소액이 크레딧에서 차감된다. **인스턴스에 연결하지 않은 탄력적 IP를 남겨 두지 않는다**(쓰지 않는 주소도 요금이 나간다). Nginx·Let's Encrypt 인증서·DuckDNS는 무료다.
 
 - 무료 플랜 크레딧으로 EC2·RDS·퍼블릭 IPv4·스토리지 요금이 차감된다. 콘솔 홈의 **비용 및 사용량**에서 남은 크레딧을 자주 확인한다. RDS가 가장 큰 몫이다.
 - 크레딧을 다 쓰거나 기간이 끝나면 무료 플랜 서비스 접근이 끝난다. 계속 운영하려면 그 전에 유료 플랜으로 올릴지 정한다 (올리기 전에 예산 알림 필수).
 - 잠깐 멈추려면 EC2·RDS를 **중지**한다. RDS는 중지해도 7일 뒤 자동으로 다시 켜진다.
 - 완전히 그만둘 때는 EC2 **종료**, RDS **삭제**(최종 스냅샷 여부 선택), 보안 그룹 삭제.
+
+---
+
+# T3-8 운영 공개 (화면·Nginx·HTTPS)
+
+> 목표: `https://lpranking.duckdns.org`에서 회원가입부터 랭킹·그래프까지 전체 흐름이 동작한다 (명세 §10 T3-8 완료 조건).
+> 운영 서버는 지금 T3-1 버전이다. 이번에 **T3-2~T3-10 백엔드와 화면을 함께** 올린다. DB 구조 변경은 없고, RDS 데이터(지금까지 쌓인 랭크 기록)는 그대로 이어진다.
+
+## 0. 바뀌는 그림
+
+```
+친구들 ──(HTTPS 443 / HTTP 80 → 443으로 이동)──▶ EC2 (탄력적 IP)
+                                                 ├─ Nginx: 화면 파일 직접 응답, /api/* 만 ↓ 전달
+                                                 └─ Docker: Spring Boot (127.0.0.1:8080, 밖에서는 안 보임)
+                                                         │ 3306
+                                                         ▼
+                                                     RDS (MySQL)
+내 PC ──(SSH 22, 내 IP만)──▶ EC2
+```
+
+순서: Ⓐ DuckDNS → Ⓑ 탄력적 IP → Ⓒ DuckDNS에 IP 연결 → Ⓓ 보안 그룹 80·443 → Ⓔ 내 PC 빌드·업로드 → Ⓕ Nginx(HTTP) → Ⓖ 화면 확인(HTTP) → Ⓗ 인증서(HTTPS) → Ⓘ 환경 변수·새 백엔드 → Ⓙ 전체 확인 → Ⓚ 8080 규칙 삭제
+
+## Ⓐ DuckDNS 도메인 (사용자가 직접)
+
+1. `https://www.duckdns.org`에서 GitHub 또는 Google 계정으로 로그인한다.
+2. **sub domain**에 `lpranking`을 넣고 **add domain**. 이미 있으면 다른 이름으로 하고, 아래 모든 `lpranking.duckdns.org`와 `deploy/nginx/lpranking.conf`의 `server_name`을 바꾼다.
+3. 화면 위의 **token**은 비밀값이다. 채팅·스크린샷·Git에 넣지 않는다(이번 방식은 token을 쓰지 않는다).
+
+## Ⓑ 탄력적 IP (EC2 콘솔 → 네트워크 및 보안 → 탄력적 IP)
+
+1. **탄력적 IP 주소 할당** → Amazon의 IPv4 주소 풀 → **할당**.
+2. 만든 주소를 선택 → **작업 → 탄력적 IP 주소 연결** → 리소스 유형 **인스턴스**, 인스턴스 `lpranking-server` → **연결**.
+3. 이 주소를 메모한다. **이제부터 서버 주소는 이 탄력적 IP**다(예전 퍼블릭 IP는 없어진다). 처음 SSH 접속할 때 `Are you sure ...`가 다시 나오면 `yes`.
+
+## Ⓒ DuckDNS에 IP 연결
+
+1. DuckDNS 화면의 `lpranking` 줄에서 **current ip**에 탄력적 IP를 넣고 **update ip**.
+2. 내 PC PowerShell에서 확인: `nslookup lpranking.duckdns.org` → 주소가 탄력적 IP면 된다(반영까지 몇 분 걸릴 수 있다).
+
+## Ⓓ 보안 그룹 `lpranking-app-sg` 인바운드 규칙 편집
+
+| 유형 | 포트 | 소스 | 설명 |
+|---|---|---|---|
+| HTTP | 80 | **Anywhere-IPv4** (`0.0.0.0/0`) | `http` (HTTPS로 이동 + 인증서 발급 확인용) |
+| HTTPS | 443 | **Anywhere-IPv4** (`0.0.0.0/0`) | `https` |
+| SSH | 22 | 내 IP (그대로) | |
+| 사용자 지정 TCP | 8080 | 내 IP (그대로) | **Ⓚ에서 삭제** |
+
+## Ⓔ 내 PC에서 빌드하고 올리기 (PowerShell)
+
+```powershell
+cd C:\lpranking
+.\gradlew clean bootJar
+cd frontend
+npm install
+npm run build
+cd ..
+$key = "$env:USERPROFILE\.ssh\lpranking-key.pem"
+scp -i $key build\libs\lpranking.jar ec2-user@<탄력적 IP>:~/lpranking/app/
+scp -i $key -r frontend\dist ec2-user@<탄력적 IP>:~/lpranking/web-new
+scp -i $key deploy\nginx\lpranking.conf ec2-user@<탄력적 IP>:~/lpranking/
+```
+
+- `frontend\dist`가 화면 파일이다. 서버(1GB)에서 빌드하지 않으려고 PC에서 만든다.
+
+## Ⓕ Nginx 설치와 설정 (서버)
+
+```bash
+sudo dnf install -y nginx
+sudo rm -rf /usr/share/nginx/lpranking
+sudo mv ~/lpranking/web-new /usr/share/nginx/lpranking
+sudo cp ~/lpranking/lpranking.conf /etc/nginx/conf.d/lpranking.conf
+sudo nginx -t
+sudo systemctl enable --now nginx
+```
+
+- `nginx -t`가 `syntax is ok`, `test is successful`이면 된다.
+
+## Ⓖ HTTP로 화면 확인
+
+- 브라우저에서 `http://lpranking.duckdns.org` → **로그인 화면**이 뜨면 된다(아직 HTTP, 자물쇠 없음).
+- 이 시점의 백엔드는 옛 버전(T3-1)이라 로그인은 Ⓘ 뒤에 확인한다.
+
+## Ⓗ HTTPS 인증서 (Let's Encrypt, 서버)
+
+```bash
+sudo dnf install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d lpranking.duckdns.org --redirect
+```
+
+- 이메일(인증서 만료 안내용)과 이용 약관 동의를 묻는다. **약관 동의와 이메일 입력은 직접** 한다.
+- 성공하면 certbot이 `/etc/nginx/conf.d/lpranking.conf`에 443(HTTPS) 설정과 **HTTP→HTTPS 자동 이동**을 덧붙인다.
+- 자동 갱신(3개월마다)이 켜져 있는지 확인한다.
+
+```bash
+sudo systemctl enable --now certbot-renew.timer
+sudo certbot renew --dry-run
+```
+
+- `dry-run`이 `Congratulations, all simulated renewals succeeded`면 된다.
+
+**패키지가 없을 때** (`No match for argument: python3-certbot-nginx`):
+
+```bash
+sudo dnf install -y python3-pip augeas-libs
+sudo python3 -m venv /opt/certbot
+sudo /opt/certbot/bin/pip install --upgrade pip
+sudo /opt/certbot/bin/pip install certbot certbot-nginx
+sudo ln -sf /opt/certbot/bin/certbot /usr/bin/certbot
+sudo certbot --nginx -d lpranking.duckdns.org --redirect
+echo "0 3,15 * * * root /opt/certbot/bin/certbot renew -q" | sudo tee /etc/cron.d/certbot
+```
+
+(마지막 줄은 하루 두 번 갱신을 시도하는 예약 작업이다. 만료 30일 전부터만 실제로 갱신된다. `cron`이 없으면 `sudo dnf install -y cronie && sudo systemctl enable --now crond`.)
+
+## Ⓘ 운영 환경 변수 바꾸고 새 백엔드 실행 (서버)
+
+```bash
+nano ~/lpranking/lpranking.env
+```
+
+- `COOKIE_SECURE=true`, `SWAGGER_ENABLED=false`로 바꾼다. 다른 값(비밀값)은 그대로. 저장 후 나간다.
+- (선택) 닉네임 동기화 시각을 바꾸려면 `RIOT_ID_SYNC_CRON=...` (없으면 매일 04:00).
+
+```bash
+cd ~/lpranking/app
+docker build -t lpranking:3 .
+docker rm -f lpranking
+docker run -d --name lpranking --restart unless-stopped \
+  --env-file ~/lpranking/lpranking.env -p 127.0.0.1:8080:8080 lpranking:3
+docker logs -f lpranking
+```
+
+- `-p 127.0.0.1:8080:8080`: Spring Boot를 **서버 안에서만** 열어서 밖에서는 Nginx(443)를 거쳐야만 API에 닿는다.
+- 로그에 `Started LprankingApplication`과 `랭크 수집 완료: … 실패 0`이 나오면 `Ctrl+C`.
+- 확인: `curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8080/api/auth/me` → `401`이면 정상.
+
+## Ⓙ 전체 확인 (T3-8 완료 조건)
+
+| 해 볼 것 | 기대 결과 |
+|---|---|
+| `http://lpranking.duckdns.org` | 자동으로 `https://`로 이동, 주소창에 자물쇠 |
+| 회원가입 → 자동 로그인 | 내 리그 목록 |
+| 새로고침 | 로그인 유지 (Secure 쿠키가 HTTPS로 전송됨) |
+| 리그 만들기 → 상세 → **초대 코드 복사** | 버튼이 "복사됨" (HTTPS라 이제 동작) |
+| 다른 기기(휴대폰)에서 다른 계정으로 가입 → 초대 코드로 참가 | 참가됨 |
+| Riot ID 등록 → "수집 중…" → 10분 안에 티어 | |
+| 플레이어 줄 → 그래프 | 1/7/30일 |
+| 리그 상세에서 새로고침, `/leagues/3` 주소 직접 입력 | 화면이 그대로 뜸 (404 아님) |
+| `https://lpranking.duckdns.org/v3/api-docs` | API 문서가 나오지 않음 (Swagger 꺼짐) |
+| 다음 날 서버 로그(`docker logs lpranking`) | 04:00 `닉네임 동기화 완료: …` |
+
+## Ⓚ 8080 규칙 삭제
+
+- `lpranking-app-sg`에서 **사용자 지정 TCP 8080** 규칙을 삭제한다. Spring Boot는 이미 127.0.0.1에만 열려 있어 막혀 있지만, 쓰지 않는 문은 닫아 둔다.
+- 이후 Swagger가 필요하면 SSH 터널로만 본다(선택): `ssh -i $key -L 8080:127.0.0.1:8080 ec2-user@<탄력적 IP>` 후 `SWAGGER_ENABLED=true`로 잠깐 켜서 `http://localhost:8080/swagger-ui/index.html`.
