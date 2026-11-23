@@ -11,7 +11,7 @@ import PlayerHistoryModal from '../components/PlayerHistoryModal.jsx'
 import RankingTable from '../components/RankingTable.jsx'
 import SuccessAlert from '../components/SuccessAlert.jsx'
 import { MAX_PLAYERS_PER_LEAGUE } from '../constants.js'
-import { formatDateTime, formatWeekStart } from '../format.js'
+import { formatDateTime, formatWeekStart, objectParticle } from '../format.js'
 
 /**
  * 리그 상세 (명세 §9.3 /leagues/:leagueId, §9.4).
@@ -69,7 +69,13 @@ export default function LeagueDetailPage() {
   const clearMessage = () => setMessage(null)
 
   const handleRegistered = (registered) => {
-    showSuccess(<>등록했습니다: <strong className="break-all">{registered.riotId}</strong>. 랭크는 다음 수집 때(최대 10분) 표시됩니다.</>)
+    // "Hide on bush#KR1을 등록했습니다. ..." (사용자 요청 문구, 을/를은 끝 글자에 맞춰 자동)
+    showSuccess(
+      <>
+        <strong className="break-all">{registered.riotId}</strong>
+        {objectParticle(registered.riotId)} 등록했습니다. 랭크가 보이지 않을 경우 잠시 후에 표시됩니다. (최대 10분)
+      </>,
+    )
     load()
   }
 

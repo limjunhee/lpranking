@@ -115,3 +115,30 @@ export function scoreAxis(scores) {
   }
   return { domain: [min, max], ticks }
 }
+
+// ===== 조사 (T3-7 이후, 등록 안내 문구) =====
+
+// 숫자를 읽었을 때 받침이 있는지: 0(영) 1(일) 3(삼) 6(육) 7(칠) 8(팔)은 받침 있음
+const DIGIT_HAS_FINAL = { 0: true, 1: true, 2: false, 3: true, 4: false, 5: false, 6: true, 7: true, 8: true, 9: false }
+// 영문 알파벳 이름을 읽었을 때 받침이 있는 글자: L(엘) M(엠) N(엔) R(알)
+const LETTERS_WITH_FINAL = new Set(['L', 'M', 'N', 'R'])
+
+/**
+ * 목적격 조사 "을"/"를": 마지막 글자를 읽었을 때 받침이 있으면 "을", 없으면 "를".
+ * 한글은 받침으로, 숫자는 읽는 소리로("KR1" → 일 → 을), 영문은 알파벳 이름으로("JP" → 피 → 를) 판단한다.
+ * 그 밖의 글자(기호 등)는 "를".
+ */
+export function objectParticle(text) {
+  const last = [...text.trim()].pop() ?? ''
+  const code = last.charCodeAt(0)
+  if (code >= 0xac00 && code <= 0xd7a3) {
+    return (code - 0xac00) % 28 === 0 ? '를' : '을'
+  }
+  if (/[0-9]/.test(last)) {
+    return DIGIT_HAS_FINAL[last] ? '을' : '를'
+  }
+  if (/[a-z]/i.test(last)) {
+    return LETTERS_WITH_FINAL.has(last.toUpperCase()) ? '을' : '를'
+  }
+  return '를'
+}
