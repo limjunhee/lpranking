@@ -38,9 +38,10 @@ import lombok.RequiredArgsConstructor;
  * - baseline: 주 시작(이번 주 월요일 00:00) 이전의 마지막 스냅샷. 없으면 주 시작 이후 첫 스냅샷 (주 중간 등록자)
  * - weeklyDelta = current.score − baseline.score
  *
- * UNRANKED: 스냅샷이 하나도 없거나, 마지막 수집에서 솔로랭크가 없었던 사람 (시즌 초기화 후 배치 중 등. T3-1에서 명세에 추가)
+ * UNRANKED: 수집해 봤는데 스냅샷이 없거나(배치 전), 마지막 수집에서 솔로랭크가 없었던 사람 (시즌 초기화 후 배치 중 등. T3-1에서 명세에 추가)
+ * PENDING: 스냅샷이 없고 아직 한 번도 수집되지 않은 사람 (막 등록함, "수집 중…")
  *
- * 정렬: weeklyDelta 내림차순 → current.score 내림차순 → Riot ID 이름순. UNRANKED는 맨 뒤에 이름순.
+ * 정렬: weeklyDelta 내림차순 → current.score 내림차순 → Riot ID 이름순. UNRANKED·PENDING은 맨 뒤에 함께 이름순.
  * 동점이어도 같은 순위를 주지 않고 정렬 순서대로 1, 2, 3을 매긴다 (명세 §7.2 단순화).
  *
  * 쿼리 수는 플레이어 수와 관계없이 최대 6번이다: 리그 확인, 멤버 확인, 리그 플레이어(join fetch), 스냅샷 3번 (N+1 방지).
@@ -95,13 +96,13 @@ public class RankingService {
         for (Player player : players) {
             RankSnapshot current = latest.get(player.getId());
             if (current == null || player.isCurrentlyUnranked()) {
-                unranked.add(new Row(player, null, null));
+                unranked.add(new Row(player, null, null, unrankedStatus(player, current)));
                 continue;
             }
             RankSnapshot baseline = lastBefore.containsKey(player.getId())
                     ? lastBefore.get(player.getId())
                     : firstFrom.getOrDefault(player.getId(), current);
-            ranked.add(new Row(player, current, current.getScore() - baseline.getScore()));
+            ranked.add(new Row(player, current, current.getScore() - baseline.getScore(), RankingStatus.RANKED));
         }
 
         ranked.sort(Comparator.comparing(Row::weeklyDelta, Comparator.reverseOrder())
@@ -113,7 +114,7 @@ public class RankingService {
         for (int i = 0; i < ranked.size(); i++) {
             rankings.add(toRankedEntry(i + 1, ranked.get(i)));
         }
-        unranked.forEach(row -> rankings.add(toUnrankedEntry(row.player())));
+        unranked.forEach(row -> rankings.add(toUnrankedEntry(row.player(), row.status())));
 
         return new RankingResponse(weekStart, latestFetchedAt(players), rankings);
     }
@@ -152,13 +153,22 @@ public class RankingService {
                 row.weeklyDelta());
     }
 
-    private static RankingEntryResponse toUnrankedEntry(Player player) {
+    /**
+     * 순위 없는 사람의 상태: 기록이 없고 아직 한 번도 수집되지 않았으면 PENDING("수집 중…"), 그 밖에는 UNRANKED("배치 전").
+     * 한 번이라도 수집되면 lastFetchedAt이 채워지므로(배치 전이어도, T2-2) 그때부터는 UNRANKED가 된다.
+     */
+    private static RankingStatus unrankedStatus(Player player, RankSnapshot current) {
+        return current == null && player.getLastFetchedAt() == null ? RankingStatus.PENDING : RankingStatus.UNRANKED;
+    }
+
+    private static RankingEntryResponse toUnrankedEntry(Player player, RankingStatus status) {
+        String tierDisplay = status == RankingStatus.PENDING ? TierDisplay.PENDING : TierDisplay.UNRANKED;
         return new RankingEntryResponse(
-                null, player.getId(), player.getRiotId(), RankingStatus.UNRANKED, TierDisplay.UNRANKED,
+                null, player.getId(), player.getRiotId(), status, tierDisplay,
                 null, null, null, null, null);
     }
 
-    /** 정렬용 중간 값. UNRANKED면 current·weeklyDelta가 null */
-    private record Row(Player player, RankSnapshot current, Integer weeklyDelta) {
+    /** 정렬용 중간 값. UNRANKED·PENDING이면 current·weeklyDelta가 null */
+    private record Row(Player player, RankSnapshot current, Integer weeklyDelta, RankingStatus status) {
     }
 }

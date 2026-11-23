@@ -220,9 +220,10 @@ class RankingServiceTest {
     // ===== 배치 전 =====
 
     @Test
-    @DisplayName("배치 전 플레이어(기록 없음)는 UNRANKED로 순위 없이 맨 뒤에 둔다")
+    @DisplayName("배치 전 플레이어(수집했는데 기록 없음)는 UNRANKED로 순위 없이 맨 뒤에 둔다")
     void noSnapshot_unrankedAtEnd() {
         Player unranked = addPlayer(leagueId, "Aaa");                     // 이름은 가장 앞이지만 맨 뒤로 간다
+        unranked.markFetched(TUESDAY, false);                             // 수집했는데 솔로랭크 없음
         Player ranked = addPlayer(leagueId, "Zzz");
         snapshot(ranked, Tier.IRON, Division.IV, 0, TUESDAY);
 
@@ -259,7 +260,39 @@ class RankingServiceTest {
     }
 
     @Test
-    @DisplayName("UNRANKED끼리는 이름순 (한글·영문 대소문자 구분 없이)")
+    @DisplayName("등록하고 아직 한 번도 수집되지 않았으면 PENDING(\"수집 중…\"), 수집했는데 기록이 없으면 UNRANKED(\"배치 전\")")
+    void neverFetched_pending() {
+        Player fresh = addPlayer(leagueId, "Fresh");                      // 막 등록, lastFetchedAt 없음
+        Player placement = addPlayer(leagueId, "Placement");
+        placement.markFetched(TUESDAY, false);                            // 수집했는데 솔로랭크 없음
+        Player ranked = addPlayer(leagueId, "Ranked");
+        snapshot(ranked, Tier.GOLD, Division.IV, 0, TUESDAY);
+
+        RankingResponse response = ranking();
+
+        RankingEntryResponse pending = entryOf(response, fresh);
+        assertThat(pending.status()).isEqualTo(RankingStatus.PENDING);
+        assertThat(pending.tierDisplay()).isEqualTo("수집 중…");
+        assertThat(pending.rank()).isNull();
+        assertThat(pending.weeklyDelta()).isNull();
+        assertThat(entryOf(response, placement).status()).isEqualTo(RankingStatus.UNRANKED);
+        assertThat(entryOf(response, placement).tierDisplay()).isEqualTo("배치 전");
+        // 순위 있는 사람 다음에, PENDING과 UNRANKED는 함께 이름순
+        assertThat(response.rankings()).extracting(RankingEntryResponse::playerId)
+                .containsExactly(ranked.getId(), fresh.getId(), placement.getId());
+    }
+
+    @Test
+    @DisplayName("기록이 있으면 수집 시각이 비어 있어도 PENDING이 아니다 (T3-1 전 데이터 등)")
+    void hasSnapshot_notPendingEvenWithoutFetchTime() {
+        Player old = addPlayer(leagueId, "Old");
+        snapshot(old, Tier.SILVER, Division.I, 0, TUESDAY);
+
+        assertThat(entryOf(ranking(), old).status()).isEqualTo(RankingStatus.RANKED);
+    }
+
+    @Test
+    @DisplayName("순위 없는 사람(UNRANKED·PENDING)끼리는 이름순 (한글·영문 대소문자 구분 없이)")
     void unranked_sortedByName() {
         Player hangul = addPlayer(leagueId, "가나다");
         Player lower = addPlayer(leagueId, "banana");

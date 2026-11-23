@@ -9,10 +9,14 @@ import io.github.limjunhee.lpranking.player.entity.Tier;
  * - 디비전 있는 티어: "골드 2 50LP"
  * - 마스터 이상: "마스터 120LP" (디비전이 없다)
  * - 솔로랭크 기록이 없거나 지금 배치 중: "배치 전"
+ * - 등록하고 아직 한 번도 수집되지 않음: "수집 중…"
  */
 public final class TierDisplay {
 
     public static final String UNRANKED = "배치 전";
+
+    /** 등록하고 아직 한 번도 수집되지 않음 (랭킹 PENDING) */
+    public static final String PENDING = "수집 중…";
 
     private TierDisplay() {
     }

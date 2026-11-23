@@ -103,7 +103,7 @@ class RankingControllerTest {
     }
 
     @Test
-    @DisplayName("200: 주 시작·갱신 시각·순위를 명세 형식으로 응답한다. 배치 전은 null 값으로 맨 뒤에 온다")
+    @DisplayName("200: 주 시작·갱신 시각·순위를 명세 형식으로 응답한다. 배치 전(UNRANKED)·수집 중(PENDING)은 null 값으로 맨 뒤에 이름순")
     void ranking_ok() throws Exception {
         Player faker = addPlayer("Hide on bush");
         rankSnapshotRepository.save(RankSnapshot.soloRank(faker, Tier.GOLD, Division.II, 50, 10, 10, 1450,
@@ -111,13 +111,14 @@ class RankingControllerTest {
         rankSnapshotRepository.save(RankSnapshot.soloRank(faker, Tier.GOLD, Division.I, 20, 11, 10, 1520,
                 LocalDateTime.of(2026, 11, 24, 21, 10)));
         faker.markFetched(LocalDateTime.of(2026, 11, 25, 13, 20), true);
-        addPlayer("친구닉네임");
+        addPlayer("배치친구").markFetched(LocalDateTime.of(2026, 11, 25, 13, 20), false); // 수집했는데 솔로랭크 없음
+        addPlayer("친구닉네임");                                                          // 아직 한 번도 수집 안 됨
 
         mockMvc.perform(get("/api/leagues/{leagueId}/ranking", leagueId).cookie(ownerCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.weekStart").value("2026-11-23T00:00:00"))
                 .andExpect(jsonPath("$.updatedAt").value("2026-11-25T13:20:00"))
-                .andExpect(jsonPath("$.rankings.length()").value(2))
+                .andExpect(jsonPath("$.rankings.length()").value(3))
                 .andExpect(jsonPath("$.rankings[0].rank").value(1))
                 .andExpect(jsonPath("$.rankings[0].playerId").value(faker.getId()))
                 .andExpect(jsonPath("$.rankings[0].riotId").value("Hide on bush#KR1"))
@@ -129,12 +130,17 @@ class RankingControllerTest {
                 .andExpect(jsonPath("$.rankings[0].score").value(1520))
                 .andExpect(jsonPath("$.rankings[0].weeklyDelta").value(70))
                 .andExpect(jsonPath("$.rankings[1].rank").isEmpty())
-                .andExpect(jsonPath("$.rankings[1].riotId").value("친구닉네임#KR1"))
+                .andExpect(jsonPath("$.rankings[1].riotId").value("배치친구#KR1"))
                 .andExpect(jsonPath("$.rankings[1].status").value("UNRANKED"))
                 .andExpect(jsonPath("$.rankings[1].tierDisplay").value("배치 전"))
                 .andExpect(jsonPath("$.rankings[1].tier").isEmpty())
                 .andExpect(jsonPath("$.rankings[1].score").isEmpty())
-                .andExpect(jsonPath("$.rankings[1].weeklyDelta").isEmpty());
+                .andExpect(jsonPath("$.rankings[1].weeklyDelta").isEmpty())
+                .andExpect(jsonPath("$.rankings[2].rank").isEmpty())
+                .andExpect(jsonPath("$.rankings[2].riotId").value("친구닉네임#KR1"))
+                .andExpect(jsonPath("$.rankings[2].status").value("PENDING"))
+                .andExpect(jsonPath("$.rankings[2].tierDisplay").value("수집 중…"))
+                .andExpect(jsonPath("$.rankings[2].weeklyDelta").isEmpty());
     }
 
     // ===== 점수 이력 (T3-2) =====

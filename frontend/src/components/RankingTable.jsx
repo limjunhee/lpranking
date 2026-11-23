@@ -13,7 +13,8 @@ function deltaClass(delta) {
 
 /**
  * 주간 랭킹 표 (명세 §9.4): 순위, Riot ID, 티어, 이번 주 상승량.
- * - 배치 전(UNRANKED)은 순위·상승량이 "-"이고 서버가 맨 뒤에 보내 준다
+ * - 배치 전(UNRANKED)·수집 중(PENDING, 등록하고 아직 한 번도 수집 안 됨)은 순위·상승량이 "-"이고 서버가 맨 뒤에 보내 준다.
+ *   티어 칸 글자("배치 전", "수집 중…")는 서버의 tierDisplay를 그대로 회색으로
  * - 리그장이면 줄마다 삭제 버튼 칸이 붙는다 (실제 권한은 백엔드가 확인)
  * - 좁은 화면: 칸 여백을 줄이고, 제목·삭제 버튼은 줄바꿈하지 않고, Riot ID는 띄어쓰기에서 먼저 줄바꿈한다.
  *   그래도 넘치면 표만 가로로 밀어서 본다(overflow-x-auto)
@@ -61,7 +62,7 @@ export default function RankingTable({ rankings, isOwner, removingPlayerId, onRe
                   <span className="sr-only"> 점수 그래프 보기</span>
                 </button>
               </td>
-              <td className={`px-2 py-2 sm:px-3 whitespace-nowrap ${entry.status === 'UNRANKED' ? 'text-gray-400' : ''}`}>
+              <td className={`px-2 py-2 sm:px-3 whitespace-nowrap ${entry.status !== 'RANKED' ? 'text-gray-400' : ''}`}>
                 {entry.tierDisplay}
               </td>
               <td className={`px-2 py-2 sm:px-3 text-right font-semibold whitespace-nowrap ${deltaClass(entry.weeklyDelta)}`}>
