@@ -233,11 +233,26 @@ sudo mv ~/lpranking/web-new /usr/share/nginx/lpranking
 
 - 바로 반영된다. 화면이 그대로면 브라우저에서 `Ctrl+F5`.
 
+**Nginx 설정을 바꿀 때** (HTTPS를 붙인 뒤)
+
+- 서버 파일에는 certbot이 덧붙인 443 설정이 있으므로 **저장소 파일로 덮어쓰지 않는다**. 서버 파일을 직접 고친다.
+
+```bash
+sudo cp /etc/nginx/conf.d/lpranking.conf ~/lpranking/lpranking.conf.bak
+sudo nano /etc/nginx/conf.d/lpranking.conf
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+- `nginx -t`가 실패하면 reload하지 말고 백업으로 되돌린다: `sudo cp ~/lpranking/lpranking.conf.bak /etc/nginx/conf.d/lpranking.conf`
+- 바꾼 내용은 저장소의 `deploy/nginx/lpranking.conf`에도 같은 자리에 반영해 둔다(80번 블록 기준).
+- 실수로 덮어써서 HTTPS가 사라졌다면: `sudo certbot --nginx -d lpranking.duckdns.org --redirect`를 다시 실행하면 있던 인증서로 443 설정을 다시 덧붙인다. 기존 인증서를 어떻게 할지 물으면 `1`(Attempt to reinstall)을 고른다.
+
 ## 자주 나는 문제
 
 | 증상 | 원인 | 해결 |
 |---|---|---|
-| SSH가 안 됨 (멈춤·Timeout) | 집 IP가 바뀌어 보안 그룹 22번 규칙과 다름 | `lpranking-app-sg`의 SSH·8080 규칙을 "내 IP"로 다시 저장 |
+| SSH가 안 됨 (멈춤·Timeout) | 집 IP가 바뀌어 보안 그룹 22번 규칙과 다름 | `lpranking-app-sg`의 SSH(22) 규칙을 "내 IP"로 다시 저장 (T3-8 전에는 8080도). `scp`의 `Connection timed out`도 같은 원인 |
 | 로그에 `Communications link failure` | EC2에서 RDS로 연결 안 됨 | RDS 보안 그룹에 `lpranking-app-sg` 3306 규칙, `DB_URL`의 엔드포인트 확인 |
 | `Access denied for user 'lpranking'` | 계정·비밀번호 불일치 | ⑦의 비밀번호와 `lpranking.env`의 `DB_PASSWORD` 비교 (화면에 출력하지 말고) |
 | 컨테이너가 계속 재시작, `docker ps -a`에 `Exited (137)` | 메모리 부족으로 강제 종료 | ⑥의 스왑이 켜졌는지(`free -h`) 확인 |
@@ -249,7 +264,8 @@ sudo mv ~/lpranking/web-new /usr/share/nginx/lpranking
 | (T3-8) `dnf`에 `python3-certbot-nginx`가 없다고 나옴 | 저장소에 패키지가 없는 경우 | Ⓗ 아래의 "패키지가 없을 때" 방법 |
 | (T3-8) 화면은 뜨는데 "서버와 연결할 수 없습니다" | Spring 컨테이너가 꺼졌거나 127.0.0.1:8080으로 안 열림 | `docker ps`, `docker logs lpranking`, `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/api/auth/me`(401이면 정상) |
 | (T3-8) 로그인은 되는데 새로고침하면 다시 로그인 화면 | `COOKIE_SECURE=true`인데 `http://`로 접속 | 항상 `https://`로. 80번은 HTTPS로 자동 이동하게 되어 있음(Ⓗ의 `--redirect`) |
-| (T3-8) `/leagues/3`에서 새로고침하면 404 | Nginx의 `try_files`가 없음 | `deploy/nginx/lpranking.conf` 그대로 올렸는지, `sudo nginx -t`, `sudo systemctl reload nginx` |
+| (T3-8) `/leagues/3`에서 새로고침하면 404 | Nginx의 `try_files`가 없음 | 서버의 `/etc/nginx/conf.d/lpranking.conf`에 `try_files $uri $uri/ /index.html;`이 있는지 확인(저장소 파일과 비교만, 덮어쓰지 않음), `sudo nginx -t`, `sudo systemctl reload nginx` |
+| (T3-8) 갑자기 `https://`가 안 열리고 `http://`만 됨 | 서버 Nginx 설정을 저장소 파일로 덮어써 certbot의 443 설정이 사라짐 | `sudo certbot --nginx -d lpranking.duckdns.org --redirect` 다시 실행 |
 
 ## 비용과 정리
 
@@ -351,6 +367,7 @@ sudo certbot --nginx -d lpranking.duckdns.org --redirect
 
 - 이메일(인증서 만료 안내용)과 이용 약관 동의를 묻는다. **약관 동의와 이메일 입력은 직접** 한다.
 - 성공하면 certbot이 `/etc/nginx/conf.d/lpranking.conf`에 443(HTTPS) 설정과 **HTTP→HTTPS 자동 이동**을 덧붙인다.
+- ⚠️ 이때부터 **서버의 설정 파일이 원본**이다. 저장소의 `deploy/nginx/lpranking.conf`(80번만 있는 처음 상태)로 서버 파일을 다시 덮어쓰면 HTTPS 설정이 사라진다. 설정을 바꿀 때는 위쪽 "다시 배포할 때"의 "Nginx 설정을 바꿀 때"를 따른다.
 - 자동 갱신(3개월마다)이 켜져 있는지 확인한다.
 
 ```bash
