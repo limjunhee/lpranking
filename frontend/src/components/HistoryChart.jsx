@@ -20,7 +20,8 @@ function HistoryTooltip({ active, payload }) {
  * 점수 이력 꺾은선 그래프 (Recharts, 명세 §9.4). Recharts가 커서 이 파일만 모달을 처음 열 때 불러온다(React.lazy).
  *
  * - 가로축: 실제 시각 간격 그대로(type number). 눈금 글자만 날짜("11/20") 또는 1일 보기에서 시각("15:00")
- * - 선: 계단 모양(stepAfter). 기록은 랭크가 바뀔 때만 저장되므로, 점수는 다음 기록 전까지 그대로였던 게 사실이다
+ * - 선: 꺾은선(linear). 기록과 기록을 곧게 잇는다 (사용자 결정: 처음엔 계단 모양이었으나 보기 쉬운 꺾은선으로 변경).
+ *   기록은 랭크가 바뀔 때만 저장되므로, 두 기록 사이가 멀면 실제로는 마지막 날에 바뀌었어도 서서히 오른 것처럼 보일 수 있다
  * - 동그라미는 항상 숨기고 선만. 마우스를 올린 곳에만 작은 점(activeDot)과 툴팁 (사용자 결정)
  * - 세로축: 점수 대신 티어 이름("에메랄드 4")
  *
@@ -54,7 +55,7 @@ export default function HistoryChart({ points, from, to, days }) {
           />
           <Tooltip content={<HistoryTooltip />} />
           <Line
-            type="stepAfter"
+            type="linear"
             dataKey="score"
             stroke="#2563eb"
             strokeWidth={2}
