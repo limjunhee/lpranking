@@ -9,6 +9,9 @@ import SubmitButton from './SubmitButton.jsx'
 const GAME_NAME_MAX = 20
 const TAG_LINE_MAX = 10
 
+// 사용자별 등록 호출 제한(T4-2, 429). 서버 메시지가 이미 완결된 안내라 "등록하지 못했습니다:"를 붙이지 않는다 (사용자 요청)
+const REGISTER_RATE_LIMITED = 'REGISTER_RATE_LIMITED'
+
 /**
  * "이름#태그"를 이름과 태그로 나눈다. 앞뒤 공백은 지운다. 형식이 틀리면 { error }.
  * Riot 게임 이름에는 #이 들어갈 수 없어서 #은 정확히 한 번만 있어야 한다.
@@ -67,7 +70,8 @@ export default function AddPlayerForm({ leagueId, onRegistered, onError, onSubmi
       setRiotId('')
       onRegistered(registered)
     } catch (error) {
-      onError(`등록하지 못했습니다: ${getErrorMessage(error)}`)
+      const message = getErrorMessage(error)
+      onError(error?.response?.data?.code === REGISTER_RATE_LIMITED ? message : `등록하지 못했습니다: ${message}`)
     } finally {
       setSubmitting(false)
     }
