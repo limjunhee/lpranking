@@ -34,6 +34,8 @@ public enum ErrorCode {
     LEAGUE_PLAYER_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "리그에는 최대 20명까지 등록할 수 있습니다."),
     PLAYER_ALREADY_REGISTERED(HttpStatus.CONFLICT, "이미 등록된 플레이어입니다."),
     PLAYER_NOT_IN_LEAGUE(HttpStatus.NOT_FOUND, "이 리그에 등록되지 않은 플레이어입니다."),
+    // 사용자별 등록 호출 제한 (T4-2). Riot 쪽 한도에 걸린 RIOT_RATE_LIMITED(503)와는 다르다
+    REGISTER_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "등록 요청이 너무 많습니다. 1분 후 다시 시도해 주세요."),
 
     // Riot API
     RIOT_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND, "Riot 계정을 찾을 수 없습니다."),

@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import java.time.Clock;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -72,7 +73,8 @@ class LeaguePlayerServiceRaceTest {
     @BeforeEach
     void setUp() {
         leaguePlayerService = new LeaguePlayerService(leagueRepository, leagueUserRepository, leaguePlayerRepository,
-                playerRepository, userRepository, riotApiClient, transactionManager, 20);
+                playerRepository, userRepository, riotApiClient,
+                new RegisterRateLimiter(Clock.systemUTC(), 5, 60), transactionManager, 20);
 
         User owner = User.create("owner@example.com", "hashed", "리그장");
         given(userRepository.existsById(USER_ID)).willReturn(true);

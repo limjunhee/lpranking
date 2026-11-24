@@ -189,6 +189,22 @@ class LeaguePlayerControllerTest {
                 .andExpect(jsonPath("$.code").value("RIOT_RATE_LIMITED"));
     }
 
+    @Test
+    @DisplayName("같은 사용자가 1분 안에 6번째로 등록하면 429 REGISTER_RATE_LIMITED, 공통 에러 형식 (T4-2)")
+    void register_429_rateLimited() throws Exception {
+        given(riotApiClient.getAccountByRiotId(anyString(), anyString(), any()))
+                .willAnswer(invocation -> new RiotAccountResponse(
+                        "puuid-" + invocation.getArgument(0), invocation.getArgument(0), invocation.getArgument(1)));
+        for (int i = 1; i <= 5; i++) {
+            register(memberCookie, "친구" + i, "KR1").andExpect(status().isCreated());
+        }
+
+        register(memberCookie, "친구6", "KR1")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("REGISTER_RATE_LIMITED"))
+                .andExpect(jsonPath("$.message").value("등록 요청이 너무 많습니다. 1분 후 다시 시도해 주세요."));
+    }
+
     // ===== 등록 해제 =====
 
     @Test

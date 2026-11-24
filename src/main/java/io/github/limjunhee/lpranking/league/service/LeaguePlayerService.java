@@ -49,6 +49,7 @@ public class LeaguePlayerService {
     private final PlayerRepository playerRepository;
     private final UserRepository userRepository;
     private final RiotApiClient riotApiClient;
+    private final RegisterRateLimiter registerRateLimiter;
     private final TransactionTemplate transactionTemplate;
     private final int maxPlayers;
 
@@ -59,6 +60,7 @@ public class LeaguePlayerService {
             PlayerRepository playerRepository,
             UserRepository userRepository,
             RiotApiClient riotApiClient,
+            RegisterRateLimiter registerRateLimiter,
             PlatformTransactionManager transactionManager,
             @Value("${lpranking.league.max-players}") int maxPlayers) {
         this.leagueRepository = leagueRepository;
@@ -67,13 +69,15 @@ public class LeaguePlayerService {
         this.playerRepository = playerRepository;
         this.userRepository = userRepository;
         this.riotApiClient = riotApiClient;
+        this.registerRateLimiter = registerRateLimiter;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.maxPlayers = maxPlayers;
     }
 
     /**
      * Riot ID 등록. 리그 멤버면 누구나 할 수 있다.
-     * 에러: 리그 없음 404, 멤버 아님 403, 20명 초과 400, Riot 계정 없음 404, 이미 등록 409, Riot 호출 한도 503.
+     * 에러: 리그 없음 404, 멤버 아님 403, 20명 초과 400, 등록 요청이 너무 많음 429(T4-2),
+     * Riot 계정 없음 404, 이미 등록 409, Riot 호출 한도 503.
      */
     public LeaguePlayerResponse registerPlayer(Long userId, Long leagueId, LeaguePlayerRegisterRequest request) {
         // ① Riot 호출 전 검사 (트랜잭션 없이 저장소를 바로 부른다. 각 조회는 저장소가 자체 트랜잭션으로 처리)
@@ -85,6 +89,10 @@ public class LeaguePlayerService {
             throw new BusinessException(ErrorCode.NOT_LEAGUE_MEMBER);
         }
         checkPlayerLimit(leagueId);
+
+        // ①-2 사용자별 호출 횟수 제한 (T4-2). ①에서 거절된 요청은 Riot을 부르지 않으므로 세지 않고,
+        // 여기를 지나면 Riot을 실제로 부르므로 결과(없는 계정 404, 이미 등록 409 등)와 관계없이 한 번으로 센다
+        registerRateLimiter.acquire(userId);
 
         // ② Riot으로 PUUID 조회. 사용자가 기다리는 요청이라 USER_REQUEST(재시도 1회, 대기 5초까지)
         RiotAccountResponse account = riotApiClient.getAccountByRiotId(

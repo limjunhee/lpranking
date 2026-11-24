@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -214,6 +215,75 @@ class LeaguePlayerServiceTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.RIOT_ACCOUNT_NOT_FOUND);
         assertThat(playerRepository.count()).isZero();
         assertThat(leaguePlayerRepository.countByLeagueId(leagueId)).isZero();
+    }
+
+    // ===== 사용자별 등록 호출 제한 (T4-2, 1분에 5번) =====
+
+    /** 어떤 Riot ID를 물어도 그 이름으로 된 새 계정을 돌려주게 한다 */
+    private void givenAnyRiotAccountExists() {
+        given(riotApiClient.getAccountByRiotId(anyString(), anyString(), any()))
+                .willAnswer(invocation -> new RiotAccountResponse(
+                        "puuid-" + invocation.getArgument(0), invocation.getArgument(0), invocation.getArgument(1)));
+    }
+
+    @Test
+    @DisplayName("같은 사용자의 6번째 등록은 REGISTER_RATE_LIMITED이고, Riot을 부르지 않는다 (Riot 호출은 5번)")
+    void register_rateLimited_noRiotCall() {
+        givenAnyRiotAccountExists();
+        for (int i = 1; i <= 5; i++) {
+            register(member, leagueId, "친구" + i, "KR1");
+        }
+
+        assertThatThrownBy(() -> register(member, leagueId, "친구6", "KR1"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.REGISTER_RATE_LIMITED);
+
+        verify(riotApiClient, times(5)).getAccountByRiotId(anyString(), anyString(), any());
+        verify(riotApiClient, never()).getAccountByRiotId(eq("친구6"), anyString(), any());
+        assertThat(leaguePlayerRepository.countByLeagueId(leagueId)).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("Riot까지 간 실패(없는 계정)도 Riot 한도를 썼으므로 센다")
+    void register_riotFailuresAlsoCount() {
+        given(riotApiClient.getAccountByRiotId(anyString(), anyString(), any()))
+                .willThrow(new RiotApiException(ErrorCode.RIOT_ACCOUNT_NOT_FOUND));
+        for (int i = 1; i <= 5; i++) {
+            String name = "없는사람" + i;
+            assertThatThrownBy(() -> register(member, leagueId, name, "KR1"))
+                    .extracting("errorCode").isEqualTo(ErrorCode.RIOT_ACCOUNT_NOT_FOUND);
+        }
+
+        assertThatThrownBy(() -> register(member, leagueId, "없는사람6", "KR1"))
+                .extracting("errorCode").isEqualTo(ErrorCode.REGISTER_RATE_LIMITED);
+    }
+
+    @Test
+    @DisplayName("Riot 전에 거절된 요청(멤버 아님 403)은 세지 않는다: 6번 거절된 뒤 참가하면 바로 등록된다")
+    void register_rejectedBeforeRiot_notCounted() {
+        givenAnyRiotAccountExists();
+        for (int i = 0; i < 6; i++) {
+            assertThatThrownBy(() -> register(outsider, leagueId, "Hide on bush", "KR1"))
+                    .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_MEMBER);
+        }
+
+        String inviteCode = leagueRepository.findById(leagueId).orElseThrow().getInviteCode();
+        leagueService.joinLeague(outsider.getId(), new LeagueJoinRequest(inviteCode));
+
+        assertThat(register(outsider, leagueId, "Hide on bush", "KR1").riotId()).isEqualTo("Hide on bush#KR1");
+    }
+
+    @Test
+    @DisplayName("한 사람이 한도에 걸려도 다른 사람은 등록할 수 있다")
+    void register_rateLimit_perUser() {
+        givenAnyRiotAccountExists();
+        for (int i = 1; i <= 5; i++) {
+            register(member, leagueId, "친구" + i, "KR1");
+        }
+        assertThatThrownBy(() -> register(member, leagueId, "친구6", "KR1"))
+                .extracting("errorCode").isEqualTo(ErrorCode.REGISTER_RATE_LIMITED);
+
+        assertThat(register(owner, leagueId, "리그장친구", "KR1").riotId()).isEqualTo("리그장친구#KR1");
     }
 
     // ===== 등록 해제 =====
