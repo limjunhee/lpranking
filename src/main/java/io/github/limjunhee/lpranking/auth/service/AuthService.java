@@ -1,6 +1,8 @@
 package io.github.limjunhee.lpranking.auth.service;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -16,10 +18,8 @@ import io.github.limjunhee.lpranking.global.exception.ErrorCode;
 import io.github.limjunhee.lpranking.global.security.JwtProvider;
 import io.github.limjunhee.lpranking.user.entity.User;
 import io.github.limjunhee.lpranking.user.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
 
 @Service
-@RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class AuthService {
 
@@ -29,6 +29,20 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtProvider jwtProvider;
+
+    /**
+     * 가입 안 된 이메일로 로그인할 때 비교에 쓰는 가짜 해시 (T4-1, 명세 §8.1 결정 D4 개선).
+     * 실제 비밀번호와 같은 PasswordEncoder로 앱 시작 때 한 번 만들어서, 비교에 걸리는 시간이 같다.
+     * 원문은 매번 무작위라 아무도 모르고, 맞더라도 로그인은 실패 처리한다.
+     */
+    private final String dummyPasswordHash;
+
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtProvider jwtProvider) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtProvider = jwtProvider;
+        this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
+    }
 
     /**
      * 회원가입: 이메일 중복 확인 → 비밀번호 BCrypt 해시 → 저장.
@@ -58,11 +72,19 @@ public class AuthService {
      * 로그인: 이메일로 회원 조회 → 비밀번호 비교 → JWT 발급.
      * 이메일이 없는 경우와 비밀번호가 틀린 경우를 같은 INVALID_CREDENTIALS로 응답한다 (명세 §8.1).
      * 구분해서 알려 주면 "이 이메일은 가입돼 있다"는 정보가 새어 나가기 때문이다.
+     *
+     * 응답 시간도 맞춘다 (T4-1): 이메일이 없을 때 바로 실패하면 BCrypt 비교를 건너뛰어 응답이 눈에 띄게 빨라지고,
+     * 시간만 재도 가입 여부를 알 수 있다(타이밍 공격). 그래서 이메일이 없어도 가짜 해시와 한 번 비교한다.
      */
     public LoginResult login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.email())
-                .filter(found -> passwordMatches(request.password(), found.getPassword()))
-                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_CREDENTIALS));
+        Optional<User> found = userRepository.findByEmail(request.email());
+        String hashToCompare = found.map(User::getPassword).orElse(dummyPasswordHash);
+        boolean matches = passwordMatches(request.password(), hashToCompare);
+
+        if (found.isEmpty() || !matches) {
+            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
+        }
+        User user = found.get();
 
         String accessToken = jwtProvider.createAccessToken(user.getId());
         return new LoginResult(UserResponse.from(user), accessToken);
