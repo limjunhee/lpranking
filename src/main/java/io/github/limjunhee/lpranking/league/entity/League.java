@@ -4,6 +4,8 @@ import io.github.limjunhee.lpranking.global.entity.BaseTimeEntity;
 import io.github.limjunhee.lpranking.user.entity.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -21,6 +23,9 @@ import lombok.NoArgsConstructor;
  * - 초대 코드 UNIQUE 제약에 이름(uk_leagues_invite_code)을 붙여서, 로그에서 어떤 제약이 걸렸는지 바로 알 수 있게 했다.
  * - discordWebhookUrl은 확장 기능(디스코드 알림)용이다. 웹훅 주소를 알면 누구나 그 채널에 글을 쓸 수 있으므로
  *   어떤 응답에도 넣지 않는다.
+ * - rankingMode·visibility(T4-4): 운영 DB는 ddl-auto=update로 칸이 추가되므로, 이미 있는 리그에 값이 채워지도록
+ *   DB 기본값(default)을 같이 준다. 기본값 없이 NOT NULL 칸을 추가하면 기존 행에 빈 문자열이 들어가 읽을 때 오류가 난다.
+ *   MySQL enum 대신 varchar로 둔 이유: ddl-auto=update는 나중에 enum 값을 추가해도 칸 정의를 고치지 않는다.
  */
 @Entity
 @Table(name = "leagues", uniqueConstraints = @UniqueConstraint(name = "uk_leagues_invite_code", columnNames = "invite_code"))
@@ -46,14 +51,45 @@ public class League extends BaseTimeEntity {
     @Column(name = "discord_webhook_url", length = 255)
     private String discordWebhookUrl;
 
-    private League(String name, String inviteCode, User owner) {
+    /** 랭킹 방식 (T4-4). 기존 리그는 DB 기본값으로 WEEKLY_GAIN */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ranking_mode", nullable = false, length = 20,
+            columnDefinition = "varchar(20) default 'WEEKLY_GAIN' not null")
+    private RankingMode rankingMode = RankingMode.WEEKLY_GAIN;
+
+    /** 공개 여부 (T4-4). 기존 리그는 DB 기본값으로 PRIVATE */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "visibility", nullable = false, length = 20,
+            columnDefinition = "varchar(20) default 'PRIVATE' not null")
+    private LeagueVisibility visibility = LeagueVisibility.PRIVATE;
+
+    private League(String name, String inviteCode, User owner, RankingMode rankingMode, LeagueVisibility visibility) {
         this.name = name;
         this.inviteCode = inviteCode;
         this.owner = owner;
+        this.rankingMode = rankingMode;
+        this.visibility = visibility;
     }
 
+    /** 기본 설정(주간 상승량, 비공개)으로 만든다 */
     public static League create(String name, String inviteCode, User owner) {
-        return new League(name, inviteCode, owner);
+        return new League(name, inviteCode, owner, RankingMode.WEEKLY_GAIN, LeagueVisibility.PRIVATE);
+    }
+
+    public static League create(String name, String inviteCode, User owner,
+            RankingMode rankingMode, LeagueVisibility visibility) {
+        return new League(name, inviteCode, owner, rankingMode, visibility);
+    }
+
+    /** 리그 설정 변경 (T4-4, 리그장만. 권한은 서비스가 확인한다) */
+    public void updateSettings(String name, RankingMode rankingMode, LeagueVisibility visibility) {
+        this.name = name;
+        this.rankingMode = rankingMode;
+        this.visibility = visibility;
+    }
+
+    public boolean isPublic() {
+        return visibility == LeagueVisibility.PUBLIC;
     }
 
     /**

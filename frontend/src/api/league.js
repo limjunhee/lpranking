@@ -2,15 +2,24 @@ import client from './client.js'
 
 // 리그 API (명세 §8.2)
 
-/** 내 리그 목록 (리그장인 리그 포함, 참가한 순서). 각 항목: { id, name, isOwner, memberCount, playerCount } */
+/** 내 리그 목록 (리그장인 리그 포함, 참가한 순서). 각 항목: { id, name, rankingMode, visibility, isOwner, memberCount, playerCount } */
 export async function fetchMyLeagues() {
   const { data } = await client.get('/leagues')
   return data
 }
 
-/** 리그 생성. 응답: { id, name, inviteCode, isOwner, memberCount, playerCount } */
-export async function createLeague(name) {
-  const { data } = await client.post('/leagues', { name })
+/**
+ * 리그 생성. settings: { name, rankingMode, visibility } (T4-4. rankingMode·visibility를 빼면 서버 기본값)
+ * 응답: { id, name, rankingMode, visibility, inviteCode, isOwner, memberCount, playerCount }
+ */
+export async function createLeague(settings) {
+  const { data } = await client.post('/leagues', settings)
+  return data
+}
+
+/** 리그 설정 변경 (리그장만, T4-4). settings: { name, rankingMode, visibility } 모두. 응답: 리그 상세 */
+export async function updateLeagueSettings(leagueId, settings) {
+  const { data } = await client.put(`/leagues/${leagueId}/settings`, settings)
   return data
 }
 
@@ -20,7 +29,7 @@ export async function joinLeague(inviteCode) {
   return data
 }
 
-/** 리그 상세 (멤버만). 응답: { id, name, inviteCode, isOwner, memberCount, players: [{ playerId, riotId }] } */
+/** 리그 상세 (멤버만). 응답: { id, name, rankingMode, visibility, inviteCode, isOwner, memberCount, players: [{ playerId, riotId }] } */
 export async function fetchLeague(leagueId) {
   const { data } = await client.get(`/leagues/${leagueId}`)
   return data

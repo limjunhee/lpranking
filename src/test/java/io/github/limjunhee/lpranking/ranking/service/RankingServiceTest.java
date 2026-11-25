@@ -21,8 +21,11 @@ import io.github.limjunhee.lpranking.global.exception.BusinessException;
 import io.github.limjunhee.lpranking.global.exception.ErrorCode;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueJoinRequest;
+import io.github.limjunhee.lpranking.league.dto.LeagueSettingsRequest;
 import io.github.limjunhee.lpranking.league.entity.League;
 import io.github.limjunhee.lpranking.league.entity.LeaguePlayer;
+import io.github.limjunhee.lpranking.league.entity.LeagueVisibility;
+import io.github.limjunhee.lpranking.league.entity.RankingMode;
 import io.github.limjunhee.lpranking.league.repository.LeaguePlayerRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueRepository;
 import io.github.limjunhee.lpranking.league.service.LeagueService;
@@ -326,6 +329,62 @@ class RankingServiceTest {
                 .containsExactly(bigGain.getId(), highScore.getId(), sameA.getId(), sameB.getId());
         assertThat(response.rankings()).extracting(RankingEntryResponse::rank)
                 .containsExactly(1, 2, 3, 4);
+    }
+
+    // ===== 티어 랭킹 (T4-4) =====
+
+    @Test
+    @DisplayName("티어 랭킹 리그: 현재 점수 내림차순 → 같으면 이름순. 상승량은 정렬에 안 쓰지만 응답에는 그대로, 배치 전은 맨 뒤")
+    void tierMode_sortedByCurrentScore() {
+        Player bigGain = addPlayer(leagueId, "BigGain");
+        snapshot(bigGain, Tier.IRON, Division.IV, 0, LAST_SUNDAY);        // 0
+        snapshot(bigGain, Tier.IRON, Division.II, 0, TUESDAY);            // 200: +200
+        Player highScore = addPlayer(leagueId, "HighScore");
+        snapshot(highScore, Tier.DIAMOND, Division.I, 0, LAST_SUNDAY);    // 2700
+        snapshot(highScore, Tier.DIAMOND, Division.I, 50, TUESDAY);       // 2750: +50
+        Player sameB = addPlayer(leagueId, "bbb");
+        snapshot(sameB, Tier.GOLD, Division.IV, 50, TUESDAY);             // 1250
+        Player sameA = addPlayer(leagueId, "AAA");
+        snapshot(sameA, Tier.GOLD, Division.IV, 50, WEDNESDAY);           // 1250 (bbb와 점수 같음)
+        Player placement = addPlayer(leagueId, "Placement");
+        placement.markFetched(TUESDAY, false);                            // 수집했는데 솔로랭크 없음
+        leagueService.updateSettings(owner.getId(), leagueId,
+                new LeagueSettingsRequest("우리 리그", RankingMode.TIER, LeagueVisibility.PRIVATE));
+
+        RankingResponse response = ranking();
+
+        assertThat(response.rankingMode()).isEqualTo(RankingMode.TIER);
+        assertThat(response.rankings()).extracting(RankingEntryResponse::playerId)
+                .containsExactly(highScore.getId(), sameA.getId(), sameB.getId(), bigGain.getId(), placement.getId());
+        assertThat(response.rankings()).extracting(RankingEntryResponse::rank)
+                .containsExactly(1, 2, 3, 4, null);
+        assertThat(entryOf(response, bigGain).weeklyDelta()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("랭킹 방식을 바꿔도 기록은 그대로이고 정렬만 바뀐다 (주간 상승량 ↔ 티어)")
+    void switchingMode_onlyChangesOrder() {
+        Player bigGain = addPlayer(leagueId, "BigGain");
+        snapshot(bigGain, Tier.IRON, Division.IV, 0, LAST_SUNDAY);
+        snapshot(bigGain, Tier.IRON, Division.II, 0, TUESDAY);            // 200: +200
+        Player highScore = addPlayer(leagueId, "HighScore");
+        snapshot(highScore, Tier.DIAMOND, Division.I, 0, LAST_SUNDAY);
+        snapshot(highScore, Tier.DIAMOND, Division.I, 50, TUESDAY);       // 2750: +50
+
+        assertThat(ranking().rankingMode()).isEqualTo(RankingMode.WEEKLY_GAIN);
+        assertThat(ranking().rankings()).extracting(RankingEntryResponse::playerId)
+                .containsExactly(bigGain.getId(), highScore.getId());
+
+        leagueService.updateSettings(owner.getId(), leagueId,
+                new LeagueSettingsRequest("우리 리그", RankingMode.TIER, LeagueVisibility.PRIVATE));
+        assertThat(ranking().rankings()).extracting(RankingEntryResponse::playerId)
+                .containsExactly(highScore.getId(), bigGain.getId());
+        assertThat(ranking().rankings()).extracting(RankingEntryResponse::weeklyDelta).containsExactly(50, 200);
+
+        leagueService.updateSettings(owner.getId(), leagueId,
+                new LeagueSettingsRequest("우리 리그", RankingMode.WEEKLY_GAIN, LeagueVisibility.PRIVATE));
+        assertThat(ranking().rankings()).extracting(RankingEntryResponse::playerId)
+                .containsExactly(bigGain.getId(), highScore.getId());
     }
 
     // ===== 그 밖의 값 =====

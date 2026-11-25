@@ -20,11 +20,14 @@ import io.github.limjunhee.lpranking.league.dto.LeagueCreateResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueDetailResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueJoinRequest;
 import io.github.limjunhee.lpranking.league.dto.LeaguePlayerResponse;
+import io.github.limjunhee.lpranking.league.dto.LeagueSettingsRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueSummaryResponse;
 import io.github.limjunhee.lpranking.league.entity.League;
 import io.github.limjunhee.lpranking.league.entity.LeaguePlayer;
 import io.github.limjunhee.lpranking.league.entity.LeagueRole;
 import io.github.limjunhee.lpranking.league.entity.LeagueUser;
+import io.github.limjunhee.lpranking.league.entity.LeagueVisibility;
+import io.github.limjunhee.lpranking.league.entity.RankingMode;
 import io.github.limjunhee.lpranking.league.repository.LeaguePlayerRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueUserRepository;
@@ -339,5 +342,87 @@ class LeagueServiceTest {
         assertThatThrownBy(() -> join(owner, created.inviteCode()))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.ALREADY_JOINED);
+    }
+
+    // ===== 랭킹 방식·공개 여부 (T4-4) =====
+
+    @Test
+    @DisplayName("설정을 보내지 않고 만들면 주간 상승량·비공개이고, 목록·상세에도 그렇게 나온다")
+    void create_defaultSettings() {
+        LeagueCreateResponse created = createLeague(owner, "기본 리그");
+
+        assertThat(created.rankingMode()).isEqualTo(RankingMode.WEEKLY_GAIN);
+        assertThat(created.visibility()).isEqualTo(LeagueVisibility.PRIVATE);
+        assertThat(leagueService.getMyLeagues(owner.getId()).getFirst().rankingMode()).isEqualTo(RankingMode.WEEKLY_GAIN);
+        assertThat(leagueService.getLeague(owner.getId(), created.id()).visibility()).isEqualTo(LeagueVisibility.PRIVATE);
+    }
+
+    @Test
+    @DisplayName("티어 랭킹·공개로 만들면 그대로 저장되고 목록·상세에 나온다")
+    void create_withSettings() {
+        LeagueCreateResponse created = leagueService.createLeague(owner.getId(),
+                new LeagueCreateRequest("티어 리그", RankingMode.TIER, LeagueVisibility.PUBLIC));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(created.rankingMode()).isEqualTo(RankingMode.TIER);
+        assertThat(created.visibility()).isEqualTo(LeagueVisibility.PUBLIC);
+        League saved = leagueRepository.findById(created.id()).orElseThrow();
+        assertThat(saved.getRankingMode()).isEqualTo(RankingMode.TIER);
+        assertThat(saved.getVisibility()).isEqualTo(LeagueVisibility.PUBLIC);
+
+        LeagueSummaryResponse summary = leagueService.getMyLeagues(owner.getId()).getFirst();
+        assertThat(summary.rankingMode()).isEqualTo(RankingMode.TIER);
+        assertThat(summary.visibility()).isEqualTo(LeagueVisibility.PUBLIC);
+    }
+
+    @Test
+    @DisplayName("리그장은 이름·랭킹 방식·공개 여부를 바꿀 수 있고, 바뀐 상세가 돌아온다 (멤버·초대 코드는 그대로)")
+    void updateSettings_byOwner() {
+        LeagueCreateResponse created = createLeague(owner, "옛 이름");
+        joinAsMember(created.id(), member);
+
+        LeagueDetailResponse updated = leagueService.updateSettings(owner.getId(), created.id(),
+                new LeagueSettingsRequest("새 이름", RankingMode.TIER, LeagueVisibility.PUBLIC));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(updated.name()).isEqualTo("새 이름");
+        assertThat(updated.rankingMode()).isEqualTo(RankingMode.TIER);
+        assertThat(updated.visibility()).isEqualTo(LeagueVisibility.PUBLIC);
+        assertThat(updated.memberCount()).isEqualTo(2);
+        assertThat(updated.inviteCode()).isEqualTo(created.inviteCode());
+
+        LeagueDetailResponse seenByMember = leagueService.getLeague(member.getId(), created.id());
+        assertThat(seenByMember.name()).isEqualTo("새 이름");
+        assertThat(seenByMember.rankingMode()).isEqualTo(RankingMode.TIER);
+
+        // 다시 비공개·주간 상승량으로 되돌려도 멤버는 그대로
+        leagueService.updateSettings(owner.getId(), created.id(),
+                new LeagueSettingsRequest("새 이름", RankingMode.WEEKLY_GAIN, LeagueVisibility.PRIVATE));
+        assertThat(leagueService.getLeague(member.getId(), created.id()).memberCount()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("리그장이 아니면 멤버든 외부인이든 NOT_LEAGUE_OWNER, 없는 리그는 LEAGUE_NOT_FOUND. 설정은 바뀌지 않는다")
+    void updateSettings_rejected() {
+        LeagueCreateResponse created = createLeague(owner, "우리 리그");
+        joinAsMember(created.id(), member);
+        LeagueSettingsRequest request = new LeagueSettingsRequest("바꾸려는 이름", RankingMode.TIER, LeagueVisibility.PUBLIC);
+
+        assertThatThrownBy(() -> leagueService.updateSettings(member.getId(), created.id(), request))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
+        assertThatThrownBy(() -> leagueService.updateSettings(outsider.getId(), created.id(), request))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
+        assertThatThrownBy(() -> leagueService.updateSettings(owner.getId(), created.id() + 999, request))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_FOUND);
+
+        League unchanged = leagueRepository.findById(created.id()).orElseThrow();
+        assertThat(unchanged.getName()).isEqualTo("우리 리그");
+        assertThat(unchanged.getRankingMode()).isEqualTo(RankingMode.WEEKLY_GAIN);
+        assertThat(unchanged.getVisibility()).isEqualTo(LeagueVisibility.PRIVATE);
     }
 }

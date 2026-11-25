@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -291,5 +292,102 @@ class LeagueControllerTest {
         join(null, "K7Q2M9XA")
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    // ===== 랭킹 방식·공개 여부 (T4-4) =====
+
+    private ResultActions putSettings(Cookie cookie, long leagueId, String json) throws Exception {
+        var request = put("/api/leagues/{leagueId}/settings", leagueId)
+                .contentType(MediaType.APPLICATION_JSON).content(json);
+        return mockMvc.perform(cookie == null ? request : request.cookie(cookie));
+    }
+
+    @Test
+    @DisplayName("설정을 함께 보내 만들면 201에 rankingMode·visibility가 나오고, 안 보내면 WEEKLY_GAIN·PRIVATE")
+    void create_withSettings_201() throws Exception {
+        mockMvc.perform(post("/api/leagues").cookie(ownerCookie).contentType(MediaType.APPLICATION_JSON).content("""
+                        { "name": "티어 리그", "rankingMode": "TIER", "visibility": "PUBLIC" }
+                        """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rankingMode").value("TIER"))
+                .andExpect(jsonPath("$.visibility").value("PUBLIC"));
+
+        createLeague(ownerCookie, "기본 리그")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rankingMode").value("WEEKLY_GAIN"))
+                .andExpect(jsonPath("$.visibility").value("PRIVATE"));
+
+        mockMvc.perform(get("/api/leagues").cookie(ownerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name == '티어 리그')].rankingMode").value("TIER"))
+                .andExpect(jsonPath("$[?(@.name == '기본 리그')].visibility").value("PRIVATE"));
+    }
+
+    @Test
+    @DisplayName("없는 랭킹 방식 값으로 만들면 400 INVALID_INPUT")
+    void create_400_unknownMode() throws Exception {
+        mockMvc.perform(post("/api/leagues").cookie(ownerCookie).contentType(MediaType.APPLICATION_JSON).content("""
+                        { "name": "리그", "rankingMode": "FASTEST" }
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    }
+
+    @Test
+    @DisplayName("리그장이 설정을 바꾸면 200과 바뀐 리그 상세, 이후 상세에도 반영된다")
+    void settings_200_byOwner() throws Exception {
+        long leagueId = createLeagueId(ownerCookie, "옛 이름");
+
+        putSettings(ownerCookie, leagueId, """
+                { "name": "새 이름", "rankingMode": "TIER", "visibility": "PUBLIC" }
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(leagueId))
+                .andExpect(jsonPath("$.name").value("새 이름"))
+                .andExpect(jsonPath("$.rankingMode").value("TIER"))
+                .andExpect(jsonPath("$.visibility").value("PUBLIC"))
+                .andExpect(jsonPath("$.inviteCode").isString());
+
+        mockMvc.perform(get("/api/leagues/{leagueId}", leagueId).cookie(ownerCookie))
+                .andExpect(jsonPath("$.name").value("새 이름"))
+                .andExpect(jsonPath("$.rankingMode").value("TIER"));
+    }
+
+    @Test
+    @DisplayName("리그장이 아니면 403 NOT_LEAGUE_OWNER, 없는 리그 404, 로그인 안 하면 401")
+    void settings_403_404_401() throws Exception {
+        long leagueId = createLeagueId(ownerCookie, "우리 리그");
+        String json = """
+                { "name": "바꾸려는 이름", "rankingMode": "TIER", "visibility": "PUBLIC" }
+                """;
+
+        putSettings(outsiderCookie, leagueId, json)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("NOT_LEAGUE_OWNER"));
+        putSettings(ownerCookie, leagueId + 999, json)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("LEAGUE_NOT_FOUND"));
+        putSettings(null, leagueId, json)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("이름이 비었거나 31자, 설정 값이 빠졌거나 없는 값이면 400 INVALID_INPUT")
+    void settings_400_invalid() throws Exception {
+        long leagueId = createLeagueId(ownerCookie, "우리 리그");
+
+        putSettings(ownerCookie, leagueId, """
+                { "name": " ", "rankingMode": "TIER", "visibility": "PUBLIC" }
+                """).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        putSettings(ownerCookie, leagueId, """
+                { "name": "%s", "rankingMode": "TIER", "visibility": "PUBLIC" }
+                """.formatted("가".repeat(31))).andExpect(status().isBadRequest());
+        putSettings(ownerCookie, leagueId, """
+                { "name": "이름", "visibility": "PUBLIC" }
+                """).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        putSettings(ownerCookie, leagueId, """
+                { "name": "이름", "rankingMode": "TIER", "visibility": "SECRET" }
+                """).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     }
 }

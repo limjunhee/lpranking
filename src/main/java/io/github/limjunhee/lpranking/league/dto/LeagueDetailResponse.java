@@ -2,13 +2,19 @@ package io.github.limjunhee.lpranking.league.dto;
 
 import java.util.List;
 
+import io.github.limjunhee.lpranking.league.entity.LeagueVisibility;
+import io.github.limjunhee.lpranking.league.entity.RankingMode;
+
 /**
  * 리그 상세 (명세 §8.2 GET /api/leagues/{leagueId}). 초대 코드 참가 응답(T1-5)도 이 형식을 쓴다.
  * 리그 멤버만 볼 수 있으므로 초대 코드를 포함한다 (멤버가 친구에게 코드를 공유할 수 있게).
+ * rankingMode·visibility: 랭킹 방식과 공개 여부 (T4-4)
  */
 public record LeagueDetailResponse(
         Long id,
         String name,
+        RankingMode rankingMode,
+        LeagueVisibility visibility,
         String inviteCode,
         boolean isOwner,
         long memberCount,

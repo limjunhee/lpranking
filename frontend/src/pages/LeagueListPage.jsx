@@ -93,8 +93,7 @@ export default function LeagueListPage() {
       {message?.type === 'error' && <ErrorAlert message={message.content} />}
 
       <div className="mb-8 grid gap-4 md:grid-cols-2">
-        <CreateLeagueForm ownedCount={ownedCount} onCreated={handleCreated} onError={handleError}
-          onSubmitStart={clearMessage} />
+        <CreateLeagueForm ownedCount={ownedCount} onCreated={handleCreated} onSubmitStart={clearMessage} />
         <JoinLeagueForm onJoined={handleJoined} onError={handleError} onSubmitStart={clearMessage} />
       </div>
 

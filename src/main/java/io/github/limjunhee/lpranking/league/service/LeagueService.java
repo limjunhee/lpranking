@@ -17,6 +17,7 @@ import io.github.limjunhee.lpranking.league.dto.LeagueCreateResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueDetailResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueJoinRequest;
 import io.github.limjunhee.lpranking.league.dto.LeaguePlayerResponse;
+import io.github.limjunhee.lpranking.league.dto.LeagueSettingsRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueSummaryResponse;
 import io.github.limjunhee.lpranking.league.entity.League;
 import io.github.limjunhee.lpranking.league.entity.LeaguePlayer;
@@ -80,10 +81,12 @@ public class LeagueService {
             throw new BusinessException(ErrorCode.LEAGUE_LIMIT_EXCEEDED);
         }
 
-        League league = leagueRepository.save(League.create(request.name(), createUniqueInviteCode(), owner));
+        League league = leagueRepository.save(League.create(request.name(), createUniqueInviteCode(), owner,
+                request.rankingModeOrDefault(), request.visibilityOrDefault()));
         leagueUserRepository.save(LeagueUser.of(league, owner, LeagueRole.OWNER));
 
-        return new LeagueCreateResponse(league.getId(), league.getName(), league.getInviteCode(), true, 1, 0);
+        return new LeagueCreateResponse(league.getId(), league.getName(), league.getRankingMode(),
+                league.getVisibility(), league.getInviteCode(), true, 1, 0);
     }
 
     /**
@@ -138,6 +141,8 @@ public class LeagueService {
                 .map(league -> new LeagueSummaryResponse(
                         league.getId(),
                         league.getName(),
+                        league.getRankingMode(),
+                        league.getVisibility(),
                         league.isOwnedBy(userId),
                         memberCounts.getOrDefault(league.getId(), 0L),
                         playerCounts.getOrDefault(league.getId(), 0L)))
@@ -168,10 +173,28 @@ public class LeagueService {
         return new LeagueDetailResponse(
                 league.getId(),
                 league.getName(),
+                league.getRankingMode(),
+                league.getVisibility(),
                 league.getInviteCode(),
                 league.isOwnedBy(userId),
                 leagueUserRepository.countByLeagueId(league.getId()),
                 players);
+    }
+
+    /**
+     * 리그 설정 변경 (T4-4): 이름·랭킹 방식·공개 여부. 리그장만 가능하고, 바뀐 리그 상세를 돌려준다.
+     * 없는 리그 404(LEAGUE_NOT_FOUND), 리그장이 아니면 멤버든 아니든 403(NOT_LEAGUE_OWNER).
+     * 랭킹 방식을 바꿔도 기록은 그대로이고 정렬만 바뀐다. 공개 → 비공개로 바꿔도 이미 들어온 멤버는 그대로다.
+     */
+    @Transactional
+    public LeagueDetailResponse updateSettings(Long userId, Long leagueId, LeagueSettingsRequest request) {
+        League league = findLeague(leagueId);
+        if (!league.isOwnedBy(userId)) {
+            throw new BusinessException(ErrorCode.NOT_LEAGUE_OWNER);
+        }
+
+        league.updateSettings(request.name(), request.rankingMode(), request.visibility());
+        return toDetailResponse(league, userId);
     }
 
     /**

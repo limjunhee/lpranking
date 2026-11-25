@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
 import { getErrorMessage } from '../api/client.js'
-import { deleteLeague, fetchLeague, removePlayer } from '../api/league.js'
+import { deleteLeague, fetchLeague, removePlayer, updateLeagueSettings } from '../api/league.js'
 import { fetchRanking } from '../api/ranking.js'
 import AddPlayerForm from '../components/AddPlayerForm.jsx'
 import ErrorAlert from '../components/ErrorAlert.jsx'
 import InviteCodeBox from '../components/InviteCodeBox.jsx'
+import LeagueBadges from '../components/LeagueBadges.jsx'
+import LeagueSettingsModal from '../components/LeagueSettingsModal.jsx'
 import PlayerHistoryModal from '../components/PlayerHistoryModal.jsx'
 import RankingTable from '../components/RankingTable.jsx'
 import SuccessAlert from '../components/SuccessAlert.jsx'
@@ -16,8 +18,9 @@ import { formatDateTime, formatWeekStart, objectParticle } from '../format.js'
 /**
  * 리그 상세 (명세 §9.3 /leagues/:leagueId, §9.4).
  * - 위: 리그 이름, 멤버·플레이어 수, 초대 코드(복사), 마지막 갱신 시각
- * - 가운데: 주간 랭킹 표 (이번 주 월요일부터의 상승량)
+ * - 가운데: 랭킹 표. 리그의 랭킹 방식(T4-4)에 따라 "주간 랭킹"(상승량순) 또는 "티어 랭킹"(현재 점수순)
  * - 아래: Riot ID 등록 폼, (리그장만) 리그 삭제
+ * - (리그장만) 제목 옆 "리그 설정": 이름·랭킹 방식·공개 여부를 바꾸는 창 (T4-4)
  * - 결과 안내는 위쪽 한 자리 (성공 초록, 오류 빨강) — T3-5와 같은 방식
  * - 멤버가 아니면(403) 또는 없는 리그면(404) 그 메시지와 "내 리그로" 링크만 보여 준다.
  *   화면 이동(RequireAuth)은 로그인만 보고, 실제 권한은 백엔드가 판단한다 (명세 §9.2)
@@ -37,6 +40,7 @@ export default function LeagueDetailPage() {
   const [message, setMessage] = useState(null)
   const [removingPlayerId, setRemovingPlayerId] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   // 이력 그래프를 보고 있는 플레이어 (랭킹 표의 한 줄). null이면 모달 닫힘
   const [selectedPlayer, setSelectedPlayer] = useState(null)
   // 모달이 Esc 처리를 매번 다시 걸지 않도록 같은 함수를 유지한다
@@ -94,6 +98,14 @@ export default function LeagueDetailPage() {
     } finally {
       setRemovingPlayerId(null)
     }
+  }
+
+  // 설정 저장: 랭킹 방식이 바뀌면 순위표 정렬도 바뀌므로 상세와 랭킹을 다시 불러온다
+  const handleSaveSettings = async (settings) => {
+    await updateLeagueSettings(leagueId, settings)
+    setSettingsOpen(false)
+    showSuccess('리그 설정을 저장했습니다.')
+    await load()
   }
 
   const handleDeleteLeague = async () => {
@@ -166,6 +178,19 @@ export default function LeagueDetailPage() {
           {league.isOwner && (
             <span className="rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">리그장</span>
           )}
+          <LeagueBadges rankingMode={league.rankingMode} visibility={league.visibility} />
+          {league.isOwner && (
+            <button
+              type="button"
+              onClick={() => {
+                clearMessage()
+                setSettingsOpen(true)
+              }}
+              className="ml-auto rounded border border-gray-300 px-3 py-1 text-sm whitespace-nowrap text-gray-700 hover:bg-gray-100"
+            >
+              리그 설정
+            </button>
+          )}
         </div>
         <p className="mt-1 text-sm text-gray-500">
           멤버 {league.memberCount}명 · 플레이어 {league.players.length}/{MAX_PLAYERS_PER_LEAGUE}명
@@ -185,7 +210,7 @@ export default function LeagueDetailPage() {
       {message?.type === 'error' && <ErrorAlert message={message.content} />}
 
       <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="font-semibold">주간 랭킹</h2>
+        <h2 className="font-semibold">{ranking.rankingMode === 'TIER' ? '티어 랭킹' : '주간 랭킹'}</h2>
         <span className="text-xs text-gray-500">이번 주: {formatWeekStart(ranking.weekStart)}부터</span>
       </div>
       <div className="mb-8">
@@ -206,6 +231,17 @@ export default function LeagueDetailPage() {
           onSubmitStart={clearMessage}
         />
       </div>
+
+      {settingsOpen && (
+        <LeagueSettingsModal
+          title="리그 설정"
+          submitLabel="저장"
+          submittingLabel="저장 중…"
+          initial={{ name: league.name, rankingMode: league.rankingMode, visibility: league.visibility }}
+          onSubmit={handleSaveSettings}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
 
       {selectedPlayer && (
         <PlayerHistoryModal leagueId={leagueId} player={selectedPlayer} onClose={closeHistory} />

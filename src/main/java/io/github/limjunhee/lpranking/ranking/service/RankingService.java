@@ -17,7 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import io.github.limjunhee.lpranking.global.exception.BusinessException;
 import io.github.limjunhee.lpranking.global.exception.ErrorCode;
+import io.github.limjunhee.lpranking.league.entity.League;
 import io.github.limjunhee.lpranking.league.entity.LeaguePlayer;
+import io.github.limjunhee.lpranking.league.entity.RankingMode;
 import io.github.limjunhee.lpranking.league.repository.LeaguePlayerRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueUserRepository;
@@ -63,9 +65,9 @@ public class RankingService {
 
     public RankingResponse getWeeklyRanking(Long userId, Long leagueId) {
         // 리그 멤버만 볼 수 있다. 없는 리그는 404, 멤버가 아니면 403 (명세 §8.4, §8.5)
-        if (!leagueRepository.existsById(leagueId)) {
-            throw new BusinessException(ErrorCode.LEAGUE_NOT_FOUND);
-        }
+        League league = leagueRepository.findById(leagueId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.LEAGUE_NOT_FOUND));
+        RankingMode mode = league.getRankingMode();
         if (!leagueUserRepository.existsByLeagueIdAndUserId(leagueId, userId)) {
             throw new BusinessException(ErrorCode.NOT_LEAGUE_MEMBER);
         }
@@ -79,7 +81,7 @@ public class RankingService {
         Map<Long, String> addedByNickname = leaguePlayers.stream()
                 .collect(Collectors.toMap(lp -> lp.getPlayer().getId(), lp -> lp.getAddedBy().getNickname()));
         if (players.isEmpty()) {
-            return new RankingResponse(weekStart, null, List.of());
+            return new RankingResponse(mode, weekStart, null, List.of());
         }
 
         List<Long> playerIds = players.stream().map(Player::getId).toList();
@@ -110,9 +112,7 @@ public class RankingService {
                     current.getScore() - baseline.getScore(), RankingStatus.RANKED));
         }
 
-        ranked.sort(Comparator.comparing(Row::weeklyDelta, Comparator.reverseOrder())
-                .thenComparing(row -> row.current().getScore(), Comparator.reverseOrder())
-                .thenComparing(Row::player, Player.riotIdOrder()));
+        ranked.sort(rankedOrder(mode));
         unranked.sort(Comparator.comparing(Row::player, Player.riotIdOrder()));
 
         List<RankingEntryResponse> rankings = new ArrayList<>(players.size());
@@ -121,7 +121,24 @@ public class RankingService {
         }
         unranked.forEach(row -> rankings.add(toUnrankedEntry(row)));
 
-        return new RankingResponse(weekStart, latestFetchedAt(players), rankings);
+        return new RankingResponse(mode, weekStart, latestFetchedAt(players), rankings);
+    }
+
+    /**
+     * 순위 있는 사람의 정렬 (리그의 랭킹 방식, T4-4).
+     * - WEEKLY_GAIN: 이번 주 상승량 → 현재 점수 → Riot ID 이름순 (명세 §7.2)
+     * - TIER: 현재 점수 → Riot ID 이름순. 상승량은 정렬에 쓰지 않지만 응답에는 그대로 담는다
+     * 순위 없는 사람(배치 전·수집 중)은 어느 방식이든 맨 뒤에 이름순이다.
+     */
+    private static Comparator<Row> rankedOrder(RankingMode mode) {
+        Comparator<Row> byScore = Comparator.comparing(row -> row.current().getScore(), Comparator.reverseOrder());
+        Comparator<Row> byName = Comparator.comparing(Row::player, Player.riotIdOrder());
+        if (mode == RankingMode.TIER) {
+            return byScore.thenComparing(byName);
+        }
+        return Comparator.comparing(Row::weeklyDelta, Comparator.<Integer>reverseOrder())
+                .thenComparing(byScore)
+                .thenComparing(byName);
     }
 
     /** 주 시작: 이번 주 월요일 00:00 (명세 §7.2). 월요일 00:00 정각이면 그 시각이 주 시작이다 */

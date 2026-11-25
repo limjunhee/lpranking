@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,6 +18,7 @@ import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueDetailResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueJoinRequest;
+import io.github.limjunhee.lpranking.league.dto.LeagueSettingsRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueSummaryResponse;
 import io.github.limjunhee.lpranking.league.service.LeagueService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,7 +30,7 @@ import lombok.RequiredArgsConstructor;
  * 리그 API (명세 §8.2). 모두 로그인이 필요하다 (SecurityConfig의 anyRequest().authenticated()).
  * 컨트롤러는 로그인한 사용자 id와 요청을 서비스에 넘기기만 하고, 권한 검사는 서비스가 한다.
  */
-@Tag(name = "리그", description = "리그 생성, 초대 코드로 참가, 내 리그 목록, 리그 상세, 리그 삭제")
+@Tag(name = "리그", description = "리그 생성, 초대 코드로 참가, 내 리그 목록, 리그 상세, 리그 설정, 리그 삭제")
 @RestController
 @RequestMapping("/api/leagues")
 @RequiredArgsConstructor
@@ -36,7 +38,8 @@ public class LeagueController {
 
     private final LeagueService leagueService;
 
-    @Operation(summary = "리그 생성", description = "만든 사람이 리그장이 된다. 한 사람이 리그장인 리그는 최대 5개.")
+    @Operation(summary = "리그 생성", description = "만든 사람이 리그장이 된다. 한 사람이 리그장인 리그는 최대 5개. "
+            + "rankingMode(WEEKLY_GAIN·TIER)와 visibility(PRIVATE·PUBLIC)를 보내지 않으면 WEEKLY_GAIN·PRIVATE.")
     @PostMapping
     public ResponseEntity<LeagueCreateResponse> createLeague(
             @AuthenticationPrincipal Long userId, @Valid @RequestBody LeagueCreateRequest request) {
@@ -62,6 +65,14 @@ public class LeagueController {
     public ResponseEntity<LeagueDetailResponse> getLeague(
             @AuthenticationPrincipal Long userId, @PathVariable Long leagueId) {
         return ResponseEntity.ok(leagueService.getLeague(userId, leagueId));
+    }
+
+    @Operation(summary = "리그 설정 변경", description = "리그장만 할 수 있다. 이름·랭킹 방식·공개 여부를 모두 보낸다. 응답은 리그 상세.")
+    @PutMapping("/{leagueId}/settings")
+    public ResponseEntity<LeagueDetailResponse> updateSettings(
+            @AuthenticationPrincipal Long userId, @PathVariable Long leagueId,
+            @Valid @RequestBody LeagueSettingsRequest request) {
+        return ResponseEntity.ok(leagueService.updateSettings(userId, leagueId, request));
     }
 
     @Operation(summary = "리그 삭제", description = "리그장만 할 수 있다.")

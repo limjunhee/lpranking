@@ -116,6 +116,7 @@ class RankingControllerTest {
 
         mockMvc.perform(get("/api/leagues/{leagueId}/ranking", leagueId).cookie(ownerCookie))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rankingMode").value("WEEKLY_GAIN"))
                 .andExpect(jsonPath("$.weekStart").value("2026-11-23T00:00:00"))
                 .andExpect(jsonPath("$.updatedAt").value("2026-11-25T13:20:00"))
                 .andExpect(jsonPath("$.rankings.length()").value(3))
