@@ -275,7 +275,7 @@ sudo systemctl reload nginx
 | (T3-8) 로그인은 되는데 새로고침하면 다시 로그인 화면 | `COOKIE_SECURE=true`인데 `http://`로 접속 | 항상 `https://`로. 80번은 HTTPS로 자동 이동하게 되어 있음(Ⓗ의 `--redirect`) |
 | (T3-8) `/leagues/3`에서 새로고침하면 404 | Nginx의 `try_files`가 없음 | 서버의 `/etc/nginx/conf.d/lpranking.conf`에 `try_files $uri $uri/ /index.html;`이 있는지 확인(저장소 파일과 비교만, 덮어쓰지 않음), `sudo nginx -t`, `sudo systemctl reload nginx` |
 | (T3-8) 갑자기 `https://`가 안 열리고 `http://`만 됨 | 서버 Nginx 설정을 저장소 파일로 덮어써 certbot의 443 설정이 사라짐 | `sudo certbot --nginx -d lpranking.duckdns.org --redirect` 다시 실행 |
-| (T4) 서버의 `~/lpranking/web-new` 안에 `index.html` 대신 `dist`가 보임 | 지난번 `web-new`가 남아 있는 상태에서 `scp -r dist …/web-new`를 해서 그 안에 `dist`가 들어감 | 서버에서 `rm -rf ~/lpranking/web-new` 후 다시 `scp`. 또는 `web-new/dist/assets`의 파일 이름이 PC의 `frontend\distssets`와 같으면 `sudo mv ~/lpranking/web-new/dist /usr/share/nginx/lpranking` |
+| (T4) 서버의 `~/lpranking/web-new` 안에 `index.html` 대신 `dist`가 보임 | 지난번 `web-new`가 남아 있는 상태에서 `scp -r dist …/web-new`를 해서 그 안에 `dist`가 들어감 | 서버에서 `rm -rf ~/lpranking/web-new` 후 다시 `scp`. 또는 `web-new/dist/assets`의 파일 이름이 PC의 `frontend\dist\assets`와 같으면 `sudo mv ~/lpranking/web-new/dist /usr/share/nginx/lpranking` |
 
 ## 비용과 정리
 
