@@ -19,6 +19,7 @@ function deltaClass(delta) {
  * - 좁은 화면: 칸 여백을 줄이고, 제목·삭제 버튼은 줄바꿈하지 않고, Riot ID는 띄어쓰기에서 먼저 줄바꿈한다.
  *   그래도 넘치면 표만 가로로 밀어서 본다(overflow-x-auto)
  * - 절대 점수(score)는 보여 주지 않는다. 사람이 보기엔 티어 글자가 쉽다
+ * - Riot ID 아래에 등록한 회원의 닉네임을 작은 회색 글씨로 "추가: 닉네임" (T4-3)
  * - 줄을 누르면 onSelect(entry)로 이력 그래프 모달을 연다(T3-7). 키보드는 Riot ID 버튼(Tab → Enter).
  *   배치 전 줄도 열 수 있다(지난 기록이 있으면 보여 줌). 삭제 버튼을 누를 때는 열리지 않게 막는다
  */
@@ -61,6 +62,11 @@ export default function RankingTable({ rankings, isOwner, removingPlayerId, onRe
                   {/* 화면 낭독기용: "Hide on bush#KR1 점수 그래프 보기"로 읽힌다 */}
                   <span className="sr-only"> 점수 그래프 보기</span>
                 </button>
+                {/* 이 플레이어를 이 리그에 등록한 회원 (T4-3). 칸을 늘리지 않으려고 Riot ID 아래 작은 글씨로 */}
+                {entry.addedByNickname && (
+                  // break-keep: 좁은 화면에서 닉네임이 글자 중간("리그장친/구")에서 끊기지 않게 단어 단위로만 줄바꿈
+                  <div className="mt-0.5 text-xs break-keep text-gray-400">추가: {entry.addedByNickname}</div>
+                )}
               </td>
               <td className={`px-2 py-2 sm:px-3 whitespace-nowrap ${entry.status !== 'RANKED' ? 'text-gray-400' : ''}`}>
                 {entry.tierDisplay}

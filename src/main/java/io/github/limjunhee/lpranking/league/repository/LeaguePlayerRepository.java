@@ -31,6 +31,13 @@ public interface LeaguePlayerRepository extends JpaRepository<LeaguePlayer, Long
     List<LeaguePlayer> findAllWithPlayerByLeagueId(@Param("leagueId") Long leagueId);
 
     /**
+     * 주간 랭킹용 (T4-3): 플레이어와 "등록한 회원"(addedBy)까지 한 번에 가져온다.
+     * 순위표 줄마다 등록한 사람 닉네임을 보여 주는데, 따로 읽으면 줄 수만큼 쿼리가 더 나간다(N+1).
+     */
+    @Query("select lp from LeaguePlayer lp join fetch lp.player join fetch lp.addedBy where lp.league.id = :leagueId")
+    List<LeaguePlayer> findAllWithPlayerAndAddedByByLeagueId(@Param("leagueId") Long leagueId);
+
+    /**
      * 수집 대상: 어떤 리그에든 등록된 플레이어 id를 중복 없이, id 순서로 (명세 §7.3).
      * 두 리그에 등록된 사람도 한 번만 수집하고, 모든 리그에서 해제된 플레이어는 수집하지 않는다.
      */

@@ -71,9 +71,13 @@ public class RankingService {
         }
 
         LocalDateTime weekStart = weekStart(LocalDateTime.now(clock));
-        List<Player> players = leaguePlayerRepository.findAllWithPlayerByLeagueId(leagueId).stream()
+        // 등록한 회원(addedBy)까지 한 번에 읽는다 (T4-3, 줄마다 닉네임을 보여 주므로 N+1 방지)
+        List<LeaguePlayer> leaguePlayers = leaguePlayerRepository.findAllWithPlayerAndAddedByByLeagueId(leagueId);
+        List<Player> players = leaguePlayers.stream()
                 .map(LeaguePlayer::getPlayer)
                 .toList();
+        Map<Long, String> addedByNickname = leaguePlayers.stream()
+                .collect(Collectors.toMap(lp -> lp.getPlayer().getId(), lp -> lp.getAddedBy().getNickname()));
         if (players.isEmpty()) {
             return new RankingResponse(weekStart, null, List.of());
         }
@@ -96,13 +100,14 @@ public class RankingService {
         for (Player player : players) {
             RankSnapshot current = latest.get(player.getId());
             if (current == null || player.isCurrentlyUnranked()) {
-                unranked.add(new Row(player, null, null, unrankedStatus(player, current)));
+                unranked.add(new Row(player, addedByNickname.get(player.getId()), null, null, unrankedStatus(player, current)));
                 continue;
             }
             RankSnapshot baseline = lastBefore.containsKey(player.getId())
                     ? lastBefore.get(player.getId())
                     : firstFrom.getOrDefault(player.getId(), current);
-            ranked.add(new Row(player, current, current.getScore() - baseline.getScore(), RankingStatus.RANKED));
+            ranked.add(new Row(player, addedByNickname.get(player.getId()), current,
+                    current.getScore() - baseline.getScore(), RankingStatus.RANKED));
         }
 
         ranked.sort(Comparator.comparing(Row::weeklyDelta, Comparator.reverseOrder())
@@ -114,7 +119,7 @@ public class RankingService {
         for (int i = 0; i < ranked.size(); i++) {
             rankings.add(toRankedEntry(i + 1, ranked.get(i)));
         }
-        unranked.forEach(row -> rankings.add(toUnrankedEntry(row.player(), row.status())));
+        unranked.forEach(row -> rankings.add(toUnrankedEntry(row)));
 
         return new RankingResponse(weekStart, latestFetchedAt(players), rankings);
     }
@@ -144,6 +149,7 @@ public class RankingService {
                 rank,
                 row.player().getId(),
                 row.player().getRiotId(),
+                row.addedByNickname(),
                 RankingStatus.RANKED,
                 TierDisplay.of(current.getTier(), current.getDivision(), current.getLp()),
                 current.getTier(),
@@ -161,14 +167,15 @@ public class RankingService {
         return current == null && player.getLastFetchedAt() == null ? RankingStatus.PENDING : RankingStatus.UNRANKED;
     }
 
-    private static RankingEntryResponse toUnrankedEntry(Player player, RankingStatus status) {
-        String tierDisplay = status == RankingStatus.PENDING ? TierDisplay.PENDING : TierDisplay.UNRANKED;
+    private static RankingEntryResponse toUnrankedEntry(Row row) {
+        String tierDisplay = row.status() == RankingStatus.PENDING ? TierDisplay.PENDING : TierDisplay.UNRANKED;
         return new RankingEntryResponse(
-                null, player.getId(), player.getRiotId(), status, tierDisplay,
+                null, row.player().getId(), row.player().getRiotId(), row.addedByNickname(), row.status(), tierDisplay,
                 null, null, null, null, null);
     }
 
     /** 정렬용 중간 값. UNRANKED·PENDING이면 current·weeklyDelta가 null */
-    private record Row(Player player, RankSnapshot current, Integer weeklyDelta, RankingStatus status) {
+    private record Row(Player player, String addedByNickname, RankSnapshot current, Integer weeklyDelta,
+            RankingStatus status) {
     }
 }

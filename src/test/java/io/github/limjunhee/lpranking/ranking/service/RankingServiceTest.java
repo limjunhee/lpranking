@@ -369,6 +369,35 @@ class RankingServiceTest {
                 .containsExactlyInAnyOrder(other.getId(), both.getId());
     }
 
+    // ===== 등록한 사람 (T4-3) =====
+
+    @Test
+    @DisplayName("줄마다 그 플레이어를 이 리그에 등록한 회원의 닉네임이 나온다 (순위 있는 사람·배치 전·수집 중 모두)")
+    void addedByNickname_perRow() {
+        Player byOwner = addPlayer(leagueId, "리그장이등록");
+        snapshot(byOwner, Tier.GOLD, Division.II, 10, WEEK_START.minusDays(1));
+        Player byMember = playerRepository.save(Player.create("puuid-멤버가등록", "멤버가등록", "KR1"));
+        leaguePlayerRepository.save(LeaguePlayer.of(leagueRepository.findById(leagueId).orElseThrow(), byMember, member));
+
+        RankingResponse response = ranking();
+
+        assertThat(entryOf(response, byOwner).addedByNickname()).isEqualTo("리그장");
+        assertThat(entryOf(response, byMember).status()).isEqualTo(RankingStatus.PENDING);
+        assertThat(entryOf(response, byMember).addedByNickname()).isEqualTo("멤버");
+    }
+
+    @Test
+    @DisplayName("같은 플레이어가 두 리그에 있으면, 각 리그에서 그 리그에 등록한 사람이 나온다")
+    void addedByNickname_isPerLeague() {
+        Player both = addPlayer(leagueId, "두리그");
+        Long otherLeagueId = createLeague(member, "다른 리그");
+        leaguePlayerRepository.save(LeaguePlayer.of(leagueRepository.findById(otherLeagueId).orElseThrow(), both, member));
+
+        assertThat(entryOf(ranking(), both).addedByNickname()).isEqualTo("리그장");
+        assertThat(entryOf(rankingService.getWeeklyRanking(member.getId(), otherLeagueId), both).addedByNickname())
+                .isEqualTo("멤버");
+    }
+
     // ===== 권한 =====
 
     @Test

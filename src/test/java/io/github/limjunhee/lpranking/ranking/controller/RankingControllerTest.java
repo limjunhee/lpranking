@@ -122,6 +122,8 @@ class RankingControllerTest {
                 .andExpect(jsonPath("$.rankings[0].rank").value(1))
                 .andExpect(jsonPath("$.rankings[0].playerId").value(faker.getId()))
                 .andExpect(jsonPath("$.rankings[0].riotId").value("Hide on bush#KR1"))
+                .andExpect(jsonPath("$.rankings[0].addedByNickname").value("리그장"))
+                .andExpect(jsonPath("$.rankings[0].addedByEmail").doesNotExist())
                 .andExpect(jsonPath("$.rankings[0].status").value("RANKED"))
                 .andExpect(jsonPath("$.rankings[0].tierDisplay").value("골드 1 20LP"))
                 .andExpect(jsonPath("$.rankings[0].tier").value("GOLD"))
@@ -140,6 +142,7 @@ class RankingControllerTest {
                 .andExpect(jsonPath("$.rankings[2].riotId").value("친구닉네임#KR1"))
                 .andExpect(jsonPath("$.rankings[2].status").value("PENDING"))
                 .andExpect(jsonPath("$.rankings[2].tierDisplay").value("수집 중…"))
+                .andExpect(jsonPath("$.rankings[2].addedByNickname").value("리그장"))
                 .andExpect(jsonPath("$.rankings[2].weeklyDelta").isEmpty());
     }
 
