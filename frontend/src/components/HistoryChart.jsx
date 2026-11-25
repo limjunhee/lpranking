@@ -10,7 +10,7 @@ function HistoryTooltip({ active, payload }) {
   const point = payload[0].payload
   return (
     <div className="rounded border border-gray-200 bg-white px-3 py-2 text-xs shadow">
-      <div className="text-gray-500">{point.isNow ? '지금 (마지막 기록 그대로)' : formatTooltipTime(point.t)}</div>
+      <div className="text-gray-500">{point.isNow ? '지금' : formatTooltipTime(point.t)}</div>
       <div className="font-semibold">{point.tierDisplay}</div>
     </div>
   )
