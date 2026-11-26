@@ -30,7 +30,7 @@ import io.github.limjunhee.lpranking.user.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
 
 /**
- * 리그 찾기·공개 리그 바로 참가·리그 나가기 API (T4-5). 실제 보안 필터를 거친다.
+ * 리그 찾기·공개 리그 바로 참가·리그 나가기 API (T4-5), 멤버 내보내기 API (T4-7). 실제 보안 필터를 거친다.
  */
 @SpringBootTest
 @Transactional
@@ -47,6 +47,7 @@ class PublicLeagueControllerTest {
 
     private MockMvc mockMvc;
     private User owner;
+    private User visitor;
     private Cookie ownerCookie;
     private Cookie visitorCookie;
     private long publicId;
@@ -59,7 +60,7 @@ class PublicLeagueControllerTest {
                 .defaultResponseCharacterEncoding(StandardCharsets.UTF_8)
                 .build();
         owner = userRepository.save(User.create("owner@example.com", "not-used", "리그장"));
-        User visitor = userRepository.save(User.create("visitor@example.com", "not-used", "구경꾼"));
+        visitor = userRepository.save(User.create("visitor@example.com", "not-used", "구경꾼"));
         ownerCookie = cookieOf(owner);
         visitorCookie = cookieOf(visitor);
         publicId = leagueService.createLeague(owner.getId(),
@@ -162,6 +163,30 @@ class PublicLeagueControllerTest {
         mockMvc.perform(delete("/api/leagues/{id}/members/me", publicId).cookie(ownerCookie))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("OWNER_CANNOT_LEAVE"));
+        mockMvc.perform(get("/api/leagues").cookie(visitorCookie))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("DELETE /api/leagues/{id}/members/{userId}: 리그장 204, 다시 404 MEMBER_NOT_FOUND, 리그장 자신 400, 멤버가 하면 403, 로그인 안 하면 401")
+    void kick() throws Exception {
+        mockMvc.perform(post("/api/leagues/{id}/join", publicId).cookie(visitorCookie))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/leagues/{id}/members/{userId}", publicId, owner.getId()).cookie(visitorCookie))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("NOT_LEAGUE_OWNER"));
+        mockMvc.perform(delete("/api/leagues/{id}/members/{userId}", publicId, visitor.getId()))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/leagues/{id}/members/{userId}", publicId, owner.getId()).cookie(ownerCookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CANNOT_KICK_OWNER"));
+
+        mockMvc.perform(delete("/api/leagues/{id}/members/{userId}", publicId, visitor.getId()).cookie(ownerCookie))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/leagues/{id}/members/{userId}", publicId, visitor.getId()).cookie(ownerCookie))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("MEMBER_NOT_FOUND"));
         mockMvc.perform(get("/api/leagues").cookie(visitorCookie))
                 .andExpect(jsonPath("$.length()").value(0));
     }

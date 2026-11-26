@@ -34,7 +34,8 @@ import { formatDateTime, formatWeekStart, objectParticle } from '../format.js'
  * - (리그장만) 제목 옆 "리그 설정"(T4-4)과 "리그 삭제". 삭제는 브라우저 확인 창 대신 경고 창(ConfirmModal)으로 묻는다 (사용자 요청)
  * - 공개 리그를 멤버가 아닌 사람이 보면(T4-5): "둘러보는 중" 안내와 "참가하기". 초대 코드·Riot ID 등록은 숨긴다(읽기 전용)
  * - 승인 후 참가 공개 리그(T4-6)를 둘러보면 "참가 신청" / 신청해 두었으면 "신청 취소"
- * - 멤버에게는 Riot ID 등록 카드 옆(좁은 화면은 아래)에 멤버 카드(멤버 목록, 리그장에게는 참가 신청 승인·거절, T4-6)
+ * - 멤버에게는 Riot ID 등록 카드 옆(좁은 화면은 아래)에 멤버 카드(멤버 목록, 리그장에게는 참가 신청 승인·거절(T4-6)·멤버 내보내기(T4-7))
+ * - 리그장의 플레이어 삭제도 같은 경고 창으로 묻는다(T4-7). 리그 안에서 지우는 일은 모두 같은 모양
  * - 리그장이 아닌 멤버는 제목 줄 오른쪽에 빨간 "리그 나가기"(T4-5) → 경고 창. 리그장은 나갈 수 없고 리그 삭제만 (사용자 요청: 스크롤 없이 보이게)
  * - 결과 안내는 위쪽 한 자리 (성공 초록, 오류 빨강) — T3-5와 같은 방식
  * - 멤버가 아니면(403) 또는 없는 리그면(404) 그 메시지와 "내 리그로" 링크만 보여 준다.
@@ -53,7 +54,8 @@ export default function LeagueDetailPage() {
   const [loadError, setLoadError] = useState({ message: '', retryable: false })
   // 위쪽 안내 한 자리: { type: 'success' | 'error', content }
   const [message, setMessage] = useState(null)
-  const [removingPlayerId, setRemovingPlayerId] = useState(null)
+  // 삭제 경고 창에 띄운 플레이어 (랭킹 표의 한 줄, T4-7에서 브라우저 확인 창 대신). null이면 창 닫힘
+  const [removeTarget, setRemoveTarget] = useState(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [joining, setJoining] = useState(false)
@@ -100,21 +102,19 @@ export default function LeagueDetailPage() {
     load()
   }
 
-  const handleRemove = async (entry) => {
-    if (!window.confirm(`이 리그에서 플레이어를 삭제할까요?\n${entry.riotId}\n(랭크 기록은 지워지지 않고, 다시 등록할 수 있습니다)`)) {
-      return
-    }
-    clearMessage()
-    setRemovingPlayerId(entry.playerId)
-    try {
-      await removePlayer(leagueId, entry.playerId)
-      showSuccess(<>삭제했습니다: <strong className="break-all">{entry.riotId}</strong></>)
-      await load()
-    } catch (error) {
-      showError(`삭제하지 못했습니다: ${getErrorMessage(error)}`)
-    } finally {
-      setRemovingPlayerId(null)
-    }
+  // 플레이어 삭제 (리그장): 경고 창에서 "삭제"를 누르면 부른다. 실패하면 경고 창 안에 오류가 나온다(ConfirmModal)
+  const handleRemove = async () => {
+    const entry = removeTarget
+    await removePlayer(leagueId, entry.playerId)
+    setRemoveTarget(null)
+    showSuccess(<>삭제했습니다: <strong className="break-all">{entry.riotId}</strong></>)
+    await load()
+  }
+
+  // 멤버 내보내기 (T4-7, 멤버 카드에서): 결과를 위쪽 안내에 보여 주고 상세(멤버 수)를 다시 불러온다
+  const handleKicked = (nickname) => {
+    showSuccess(<><strong className="break-all">{nickname}</strong>님을 내보냈습니다.</>)
+    load()
   }
 
   // 설정 저장: 랭킹 방식이 바뀌면 순위표 정렬도 바뀌므로 상세와 랭킹을 다시 불러온다
@@ -350,8 +350,10 @@ export default function LeagueDetailPage() {
         <RankingTable
           rankings={ranking.rankings}
           isOwner={league.isOwner}
-          removingPlayerId={removingPlayerId}
-          onRemove={handleRemove}
+          onRemove={(entry) => {
+            clearMessage()
+            setRemoveTarget(entry)
+          }}
           onSelect={setSelectedPlayer}
         />
       </div>
@@ -364,7 +366,14 @@ export default function LeagueDetailPage() {
             onError={showError}
             onSubmitStart={clearMessage}
           />
-          <MemberCard leagueId={leagueId} isOwner={league.isOwner} onChanged={load} />
+          <MemberCard
+            leagueId={leagueId}
+            isOwner={league.isOwner}
+            visibility={league.visibility}
+            joinPolicy={league.joinPolicy}
+            onChanged={load}
+            onKicked={handleKicked}
+          />
         </div>
       )}
 
@@ -403,6 +412,19 @@ export default function LeagueDetailPage() {
               ? ' 공개 리그라 나중에 다시 참가할 수 있습니다.'
               : ' 다시 들어오려면 초대 코드가 필요합니다.'}
           </p>
+        </ConfirmModal>
+      )}
+
+      {removeTarget && (
+        <ConfirmModal
+          title="플레이어를 삭제할까요?"
+          confirmLabel="삭제"
+          confirmingLabel="삭제 중…"
+          onConfirm={handleRemove}
+          onClose={() => setRemoveTarget(null)}
+        >
+          <p className="mb-2 font-semibold break-all">{removeTarget.riotId}</p>
+          <p>이 리그의 순위표에서 빠집니다. 랭크 기록은 지워지지 않고, 다시 등록할 수 있습니다.</p>
         </ConfirmModal>
       )}
 

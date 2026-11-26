@@ -38,6 +38,9 @@ public enum ErrorCode {
     JOIN_REQUEST_NOT_NEEDED(HttpStatus.BAD_REQUEST, "바로 참가할 수 있는 리그입니다. 참가하기를 눌러 주세요."),
     ALREADY_REQUESTED(HttpStatus.CONFLICT, "이미 참가 신청한 리그입니다."),
     JOIN_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "참가 신청을 찾을 수 없습니다."),
+    // 멤버 내보내기(T4-7): 리그장 자신은 내보낼 수 없다
+    CANNOT_KICK_OWNER(HttpStatus.BAD_REQUEST, "리그장은 내보낼 수 없습니다."),
+    MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "이 리그의 멤버가 아닙니다."),
 
     // 플레이어
     LEAGUE_PLAYER_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "리그에는 최대 20명까지 등록할 수 있습니다."),

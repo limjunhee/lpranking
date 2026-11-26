@@ -23,7 +23,7 @@ function deltaClass(delta) {
  * - 줄을 누르면 onSelect(entry)로 이력 그래프 모달을 연다(T3-7). 키보드는 Riot ID 버튼(Tab → Enter).
  *   배치 전 줄도 열 수 있다(지난 기록이 있으면 보여 줌). 삭제 버튼을 누를 때는 열리지 않게 막는다
  */
-export default function RankingTable({ rankings, isOwner, removingPlayerId, onRemove, onSelect }) {
+export default function RankingTable({ rankings, isOwner, onRemove, onSelect }) {
   if (rankings.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
@@ -83,8 +83,7 @@ export default function RankingTable({ rankings, isOwner, removingPlayerId, onRe
                       event.stopPropagation()
                       onRemove(entry)
                     }}
-                    disabled={removingPlayerId === entry.playerId}
-                    className="rounded border border-gray-300 px-2 py-0.5 text-xs whitespace-nowrap text-gray-600 hover:border-red-300 hover:text-red-600 disabled:opacity-50"
+                    className="rounded border border-gray-300 px-2 py-0.5 text-xs whitespace-nowrap text-gray-600 hover:border-red-300 hover:text-red-600"
                   >
                     삭제
                   </button>

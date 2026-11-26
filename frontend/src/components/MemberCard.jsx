@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { getErrorMessage } from '../api/client.js'
-import { approveJoinRequest, fetchJoinRequests, fetchMembers, rejectJoinRequest } from '../api/league.js'
+import { approveJoinRequest, fetchJoinRequests, fetchMembers, kickMember, rejectJoinRequest } from '../api/league.js'
 import { formatDateTime } from '../format.js'
+import ConfirmModal from './ConfirmModal.jsx'
 import ErrorAlert from './ErrorAlert.jsx'
 
 /**
@@ -11,14 +12,18 @@ import ErrorAlert from './ErrorAlert.jsx'
  * - 리그장에게만: 대기 중인 참가 신청이 있으면 제목 옆 빨간 "참가 신청 N" 배지 + 카드 맨 위 신청 목록(닉네임·신청 시각·승인/거절)
  * - 승인·거절하면 목록을 다시 불러오고 onChanged()로 상세(멤버 수 등)도 다시 불러오게 한다
  * - 오류는 카드 안에 보여 준다 (승인·거절은 카드 안에서 일어나는 일이라)
+ * - 리그장에게만: 리그장이 아닌 멤버 줄마다 "내보내기"(T4-7) → 경고 창 → 성공하면 onKicked(닉네임)
+ *   다시 들어오는 것은 막지 않으므로, 경고 창에 이 리그의 참가 방식대로 다시 들어오는 방법을 적어 둔다
  */
-export default function MemberCard({ leagueId, isOwner, onChanged }) {
+export default function MemberCard({ leagueId, isOwner, visibility, joinPolicy, onChanged, onKicked }) {
   const [members, setMembers] = useState([])
   const [requests, setRequests] = useState([])
   // 'loading' | 'ready' | 'error'
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
   const [busyRequestId, setBusyRequestId] = useState(null)
+  // 내보내기 경고 창에 띄운 멤버. null이면 창 닫힘
+  const [kickTarget, setKickTarget] = useState(null)
 
   const load = useCallback(async () => {
     try {
@@ -54,6 +59,23 @@ export default function MemberCard({ leagueId, isOwner, onChanged }) {
       setBusyRequestId(null)
     }
   }
+
+  // 경고 창에서 "내보내기"를 누르면 부른다. 실패하면 경고 창 안에 오류가 나온다(ConfirmModal)
+  const handleKick = async () => {
+    const target = kickTarget
+    await kickMember(leagueId, target.userId)
+    setKickTarget(null)
+    await load()
+    onKicked?.(target.nickname)
+  }
+
+  // 내보낸 사람이 다시 들어올 수 있는 방법 (다시 들어오는 것은 막지 않는다)
+  const rejoinNote =
+    visibility !== 'PUBLIC'
+      ? '초대 코드를 알고 있으면 다시 들어올 수 있습니다.'
+      : joinPolicy === 'APPROVAL'
+        ? '다시 들어오려면 참가 신청을 하고 승인을 받아야 합니다.'
+        : '공개 리그라 다시 참가할 수 있습니다. 막으려면 리그 설정에서 참가 방식을 "승인 후 참가"로 바꾸세요.'
 
   return (
     <section aria-labelledby="member-card-title" className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
@@ -113,10 +135,34 @@ export default function MemberCard({ leagueId, isOwner, onChanged }) {
                 {member.owner && (
                   <span className="shrink-0 rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">리그장</span>
                 )}
+                {isOwner && !member.owner && (
+                  <button
+                    type="button"
+                    onClick={() => setKickTarget(member)}
+                    className="ml-auto shrink-0 rounded border border-gray-300 px-2 py-0.5 text-xs whitespace-nowrap text-gray-600 hover:border-red-300 hover:text-red-600"
+                  >
+                    내보내기<span className="sr-only">: {member.nickname}</span>
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         </div>
+      )}
+
+      {kickTarget && (
+        <ConfirmModal
+          title="멤버를 내보낼까요?"
+          confirmLabel="내보내기"
+          confirmingLabel="내보내는 중…"
+          onConfirm={handleKick}
+          onClose={() => setKickTarget(null)}
+        >
+          <p className="mb-2 font-semibold break-all">{kickTarget.nickname}</p>
+          <p>
+            이 사람의 내 리그 목록에서 이 리그가 사라집니다. 이 사람이 등록한 Riot ID는 리그에 남습니다. {rejoinNote}
+          </p>
+        </ConfirmModal>
       )}
     </section>
   )

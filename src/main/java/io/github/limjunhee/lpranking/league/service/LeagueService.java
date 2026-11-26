@@ -190,6 +190,27 @@ public class LeagueService {
     }
 
     /**
+     * 멤버 내보내기 (T4-7): 리그장이 다른 멤버를 리그에서 뺀다. 나가기(T4-5)와 같이 참가 기록만 지우고,
+     * 그 사람이 등록한 Riot ID는 리그에 남긴다(다른 멤버의 순위표 유지. 필요하면 리그장이 순위표에서 따로 삭제).
+     * 다시 들어오는 것은 막지 않는다(초대 코드·바로 참가·참가 신청 모두 지금 규칙 그대로).
+     * 없는 리그 404, 리그장이 아니면 403(NOT_LEAGUE_OWNER), 리그장 자신은 400(CANNOT_KICK_OWNER, 리그 삭제만),
+     * 그 회원이 멤버가 아니면 404(MEMBER_NOT_FOUND).
+     */
+    @Transactional
+    public void kickMember(Long userId, Long leagueId, Long targetUserId) {
+        League league = findLeague(leagueId);
+        if (!league.isOwnedBy(userId)) {
+            throw new BusinessException(ErrorCode.NOT_LEAGUE_OWNER);
+        }
+        if (league.isOwnedBy(targetUserId)) {
+            throw new BusinessException(ErrorCode.CANNOT_KICK_OWNER);
+        }
+        LeagueUser membership = leagueUserRepository.findByLeagueIdAndUserId(leagueId, targetUserId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        leagueUserRepository.delete(membership);
+    }
+
+    /**
      * 공개 리그 목록 (T4-5 리그 찾기): 최신순, 한 페이지 20개, 이름 검색(포함, 대소문자 무시, 앞뒤 공백 무시).
      * 쿼리 수는 리그 수와 관계없다: ① 리그 + 리그장(join fetch, 페이지) ② 전체 개수 ③ 회원 수 ④ 플레이어 수 ⑤ 내가 참가한 리그
      * ⑥ 내가 신청해 둔 리그(T4-6).

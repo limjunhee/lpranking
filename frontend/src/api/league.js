@@ -62,6 +62,11 @@ export async function leaveLeague(leagueId) {
   await client.delete(`/leagues/${leagueId}/members/me`)
 }
 
+/** 멤버 내보내기 (T4-7, 리그장만). 그 사람이 등록한 Riot ID는 리그에 남는다 */
+export async function kickMember(leagueId, userId) {
+  await client.delete(`/leagues/${leagueId}/members/${userId}`)
+}
+
 /** 리그 멤버 목록 (T4-6, 멤버만). 응답: [{ userId, nickname, owner, joinedAt }] 리그장이 맨 앞 */
 export async function fetchMembers(leagueId) {
   const { data } = await client.get(`/leagues/${leagueId}/members`)

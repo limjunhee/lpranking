@@ -95,6 +95,16 @@ public class LeagueController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "멤버 내보내기",
+            description = "리그장만. 리그장 자신은 내보낼 수 없다(400 CANNOT_KICK_OWNER), 멤버가 아니면 404 MEMBER_NOT_FOUND. "
+                    + "그 사람이 등록한 Riot ID는 리그에 남는다.")
+    @DeleteMapping("/{leagueId}/members/{memberUserId}")
+    public ResponseEntity<Void> kickMember(@AuthenticationPrincipal Long userId, @PathVariable Long leagueId,
+                                           @PathVariable Long memberUserId) {
+        leagueService.kickMember(userId, leagueId, memberUserId);
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "내 리그 목록", description = "내가 참가한 리그 (리그장인 리그 포함)")
     @GetMapping
     public ResponseEntity<List<LeagueSummaryResponse>> getMyLeagues(@AuthenticationPrincipal Long userId) {

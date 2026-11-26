@@ -20,6 +20,7 @@ import io.github.limjunhee.lpranking.global.exception.BusinessException;
 import io.github.limjunhee.lpranking.global.exception.ErrorCode;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueDetailResponse;
+import io.github.limjunhee.lpranking.league.dto.LeagueJoinRequest;
 import io.github.limjunhee.lpranking.league.dto.LeaguePlayerRegisterRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueSettingsRequest;
 import io.github.limjunhee.lpranking.league.dto.PublicLeaguePageResponse;
@@ -44,7 +45,7 @@ import io.github.limjunhee.lpranking.user.entity.User;
 import io.github.limjunhee.lpranking.user.repository.UserRepository;
 
 /**
- * 리그 찾기·공개 리그 둘러보기·바로 참가·나가기 (T4-5). 테스트 DB를 쓰고 테스트마다 롤백한다.
+ * 리그 찾기·공개 리그 둘러보기·바로 참가·나가기 (T4-5), 멤버 내보내기 (T4-7). 테스트 DB를 쓰고 테스트마다 롤백한다.
  * Riot은 부르지 않는다(둘러보기·참가·나가기는 Riot과 관계없고, 등록 거절은 Riot 전에 끝나야 한다).
  */
 @SpringBootTest
@@ -308,5 +309,64 @@ class PublicLeagueServiceTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_MEMBER);
         assertThat(leagueService.getLeague(member.getId(), leagueId).isMember()).isTrue();
         assertThat(leagueService.getPublicLeagues(visitor.getId(), null, 0).leagues()).isEmpty();
+    }
+
+    // ===== 멤버 내보내기 (T4-7) =====
+
+    @Test
+    @DisplayName("리그장은 멤버를 내보낼 수 있다: 참가 기록만 지워지고 그 사람이 등록한 Riot ID는 남는다. 다시 들어오는 것은 막지 않는다")
+    void kick_member() {
+        Long leagueId = createLeague(owner, "공개 리그", LeagueVisibility.PUBLIC);
+        leagueService.joinPublicLeague(visitor.getId(), leagueId);
+        Player addedByVisitor = addPlayer(leagueId, "구경꾼친구", visitor);
+
+        leagueService.kickMember(owner.getId(), leagueId, visitor.getId());
+
+        assertThat(leagueUserRepository.existsByLeagueIdAndUserId(leagueId, visitor.getId())).isFalse();
+        assertThat(leaguePlayerRepository.existsByLeagueIdAndPlayerId(leagueId, addedByVisitor.getId())).isTrue();
+        assertThat(leagueService.getMyLeagues(visitor.getId())).isEmpty();
+        assertThat(leagueService.getMembers(owner.getId(), leagueId))
+                .extracting("nickname").containsExactly("리그장");
+        assertThat(leagueService.getLeague(visitor.getId(), leagueId).isMember()).isFalse();
+
+        assertThat(leagueService.joinPublicLeague(visitor.getId(), leagueId).isMember()).isTrue();
+    }
+
+    @Test
+    @DisplayName("비공개 리그에서 내보내진 사람은 리그를 볼 수 없다(403)")
+    void kick_fromPrivate_forbidden() {
+        Long leagueId = createLeague(owner, "비공개 리그", LeagueVisibility.PRIVATE);
+        String inviteCode = leagueService.getLeague(owner.getId(), leagueId).inviteCode();
+        leagueService.joinLeague(visitor.getId(), new LeagueJoinRequest(inviteCode));
+
+        leagueService.kickMember(owner.getId(), leagueId, visitor.getId());
+
+        assertThatThrownBy(() -> leagueService.getLeague(visitor.getId(), leagueId))
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_MEMBER);
+    }
+
+    @Test
+    @DisplayName("내보내기 거절: 리그장이 아니면 403(멤버·외부인), 리그장 자신 400, 멤버가 아닌 회원 404, 없는 리그 404")
+    void kick_rejected() {
+        Long leagueId = createLeague(owner, "공개 리그", LeagueVisibility.PUBLIC);
+        User member = saveUser("member", "멤버");
+        leagueService.joinPublicLeague(member.getId(), leagueId);
+        leagueService.joinPublicLeague(visitor.getId(), leagueId);
+        User outsider = saveUser("outsider", "외부인");
+
+        assertThatThrownBy(() -> leagueService.kickMember(member.getId(), leagueId, visitor.getId()))
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
+        assertThatThrownBy(() -> leagueService.kickMember(outsider.getId(), leagueId, visitor.getId()))
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
+        assertThatThrownBy(() -> leagueService.kickMember(member.getId(), leagueId, owner.getId()))
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
+        assertThatThrownBy(() -> leagueService.kickMember(owner.getId(), leagueId, owner.getId()))
+                .extracting("errorCode").isEqualTo(ErrorCode.CANNOT_KICK_OWNER);
+        assertThatThrownBy(() -> leagueService.kickMember(owner.getId(), leagueId, outsider.getId()))
+                .extracting("errorCode").isEqualTo(ErrorCode.MEMBER_NOT_FOUND);
+        assertThatThrownBy(() -> leagueService.kickMember(owner.getId(), leagueId + 999, visitor.getId()))
+                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_FOUND);
+
+        assertThat(leagueService.getMembers(owner.getId(), leagueId)).hasSize(3);
     }
 }
