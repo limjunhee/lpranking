@@ -131,13 +131,12 @@ export default function LeagueFindPage() {
           <ul className="grid gap-3 md:grid-cols-2">
             {leagues.map((league) => (
               <li key={league.id} className="flex flex-col rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-                <div className="mb-1 flex items-start justify-between gap-2">
-                  <Link to={`/leagues/${league.id}`} className="font-semibold break-all hover:underline">
-                    {league.name}
-                  </Link>
-                  <div className="flex shrink-0 gap-1">
-                    <LeagueBadges rankingMode={league.rankingMode} />
-                  </div>
+                {/* 배지는 이름 아래 줄에 (내 리그 카드와 같은 이유: 긴 배지가 이름을 좁히지 않게) */}
+                <Link to={`/leagues/${league.id}`} className="mb-1 font-semibold break-words break-keep hover:underline">
+                  {league.name}
+                </Link>
+                <div className="mb-1 flex flex-wrap gap-1">
+                  <LeagueBadges rankingMode={league.rankingMode} />
                 </div>
                 <p className="text-sm text-gray-500">
                   리그장 <span className="break-keep">{league.ownerNickname}</span> · 멤버 {league.memberCount}명 · 플레이어{' '}

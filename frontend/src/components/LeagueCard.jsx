@@ -5,7 +5,9 @@ import LeagueBadges from './LeagueBadges.jsx'
 
 /**
  * 내 리그 목록의 카드 하나 (명세 §9.4). 카드 전체가 리그 상세로 가는 링크다.
- * 리그 이름, (내가 리그장이면) 리그장 배지, (기본값과 다르면) 티어 랭킹·공개 배지(T4-4), 멤버 수, 플레이어 수/20
+ * 리그 이름, 배지 줄(랭킹 방식·공개 여부(T4-4), 내가 리그장이면 리그장), 멤버 수, 플레이어 수/20
+ * - 배지는 이름 아래 한 줄로: 배지가 길어("주간 상승량 랭킹") 이름 옆에 두면 휴대폰에서 이름이 좁아져 여러 줄로 끊긴다
+ * - 이름은 단어 중간에서 끊지 않는다(break-keep). 띄어쓰기 없이 아주 긴 이름만 넘칠 때 끊는다(break-words)
  */
 export default function LeagueCard({ league }) {
   return (
@@ -13,14 +15,12 @@ export default function LeagueCard({ league }) {
       to={`/leagues/${league.id}`}
       className="block rounded-lg border border-gray-200 bg-white p-4 shadow-sm transition hover:border-blue-300 hover:shadow"
     >
-      <div className="mb-2 flex items-start justify-between gap-2">
-        <h3 className="font-semibold break-all">{league.name}</h3>
-        <div className="flex shrink-0 flex-wrap justify-end gap-1">
-          <LeagueBadges rankingMode={league.rankingMode} visibility={league.visibility} />
-          {league.isOwner && (
-            <span className="shrink-0 rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">리그장</span>
-          )}
-        </div>
+      <h3 className="mb-1 font-semibold break-words break-keep">{league.name}</h3>
+      <div className="mb-2 flex flex-wrap gap-1">
+        {league.isOwner && (
+          <span className="shrink-0 rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">리그장</span>
+        )}
+        <LeagueBadges rankingMode={league.rankingMode} visibility={league.visibility} />
       </div>
       <p className="text-sm text-gray-500">
         멤버 {league.memberCount}명 · 플레이어 {league.playerCount}/{MAX_PLAYERS_PER_LEAGUE}명

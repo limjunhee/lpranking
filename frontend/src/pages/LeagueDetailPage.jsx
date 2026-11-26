@@ -20,13 +20,13 @@ import LeagueSettingsModal from '../components/LeagueSettingsModal.jsx'
 import PlayerHistoryModal from '../components/PlayerHistoryModal.jsx'
 import RankingTable from '../components/RankingTable.jsx'
 import SuccessAlert from '../components/SuccessAlert.jsx'
-import { MAX_PLAYERS_PER_LEAGUE } from '../constants.js'
+import { MAX_PLAYERS_PER_LEAGUE, rankingModeLabel } from '../constants.js'
 import { formatDateTime, formatWeekStart, objectParticle } from '../format.js'
 
 /**
  * 리그 상세 (명세 §9.3 /leagues/:leagueId, §9.4).
  * - 위: 리그 이름, 멤버·플레이어 수, 초대 코드(복사), 마지막 갱신 시각
- * - 가운데: 랭킹 표. 리그의 랭킹 방식(T4-4)에 따라 "주간 랭킹"(상승량순) 또는 "티어 랭킹"(현재 점수순)
+ * - 가운데: 랭킹 표. 표 제목은 리그의 랭킹 방식(T4-4) 이름 "주간 상승량 랭킹"(상승량순) 또는 "티어 랭킹"(현재 점수순)
  * - 아래: Riot ID 등록 폼
  * - (리그장만) 제목 옆 "리그 설정"(T4-4)과 "리그 삭제". 삭제는 브라우저 확인 창 대신 경고 창(ConfirmModal)으로 묻는다 (사용자 요청)
  * - 공개 리그를 멤버가 아닌 사람이 보면(T4-5): "둘러보는 중" 안내와 "참가하기". 초대 코드·Riot ID 등록은 숨긴다(읽기 전용)
@@ -283,7 +283,7 @@ export default function LeagueDetailPage() {
       )}
 
       <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="font-semibold">{ranking.rankingMode === 'TIER' ? '티어 랭킹' : '주간 랭킹'}</h2>
+        <h2 className="font-semibold">{rankingModeLabel(ranking.rankingMode)}</h2>
         <span className="text-xs text-gray-500">이번 주: {formatWeekStart(ranking.weekStart)}부터</span>
       </div>
       <div className="mb-8">
