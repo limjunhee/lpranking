@@ -12,6 +12,7 @@ import {
 } from '../api/league.js'
 import { fetchRanking } from '../api/ranking.js'
 import AddPlayerForm from '../components/AddPlayerForm.jsx'
+import ConfirmModal from '../components/ConfirmModal.jsx'
 import ErrorAlert from '../components/ErrorAlert.jsx'
 import InviteCodeBox from '../components/InviteCodeBox.jsx'
 import LeagueBadges from '../components/LeagueBadges.jsx'
@@ -26,8 +27,8 @@ import { formatDateTime, formatWeekStart, objectParticle } from '../format.js'
  * 리그 상세 (명세 §9.3 /leagues/:leagueId, §9.4).
  * - 위: 리그 이름, 멤버·플레이어 수, 초대 코드(복사), 마지막 갱신 시각
  * - 가운데: 랭킹 표. 리그의 랭킹 방식(T4-4)에 따라 "주간 랭킹"(상승량순) 또는 "티어 랭킹"(현재 점수순)
- * - 아래: Riot ID 등록 폼, (리그장만) 리그 삭제
- * - (리그장만) 제목 옆 "리그 설정": 이름·랭킹 방식·공개 여부를 바꾸는 창 (T4-4)
+ * - 아래: Riot ID 등록 폼
+ * - (리그장만) 제목 옆 "리그 설정"(T4-4)과 "리그 삭제". 삭제는 브라우저 확인 창 대신 경고 창(ConfirmModal)으로 묻는다 (사용자 요청)
  * - 공개 리그를 멤버가 아닌 사람이 보면(T4-5): "둘러보는 중" 안내와 "참가하기". 초대 코드·Riot ID 등록은 숨긴다(읽기 전용)
  * - 리그장이 아닌 멤버는 맨 아래 "리그 나가기"(T4-5). 리그장은 나갈 수 없고 리그 삭제만
  * - 결과 안내는 위쪽 한 자리 (성공 초록, 오류 빨강) — T3-5와 같은 방식
@@ -48,7 +49,7 @@ export default function LeagueDetailPage() {
   // 위쪽 안내 한 자리: { type: 'success' | 'error', content }
   const [message, setMessage] = useState(null)
   const [removingPlayerId, setRemovingPlayerId] = useState(null)
-  const [deleting, setDeleting] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [joining, setJoining] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -150,20 +151,11 @@ export default function LeagueDetailPage() {
     }
   }
 
+  // 리그 삭제: 경고 창에서 "삭제"를 누르면 부른다. 실패하면 경고 창 안에 오류가 나온다(ConfirmModal)
   const handleDeleteLeague = async () => {
-    if (!window.confirm(`리그를 삭제할까요?\n${league.name}\n플레이어 등록과 참가 기록이 모두 지워지고 되돌릴 수 없습니다.`)) {
-      return
-    }
-    clearMessage()
-    setDeleting(true)
-    try {
-      await deleteLeague(leagueId)
-      // 내 리그 목록으로 가서 거기 위쪽 안내에 결과를 보여 준다
-      navigate('/', { state: { flash: `리그를 삭제했습니다: ${league.name}` } })
-    } catch (error) {
-      showError(`리그를 삭제하지 못했습니다: ${getErrorMessage(error)}`)
-      setDeleting(false)
-    }
+    await deleteLeague(leagueId)
+    // 내 리그 목록으로 가서 거기 위쪽 안내에 결과를 보여 준다
+    navigate('/', { state: { flash: `리그를 삭제했습니다: ${league.name}` } })
   }
 
   // 둘러보는 중(멤버 아님)이면 리그 찾기로, 아니면 내 리그로 돌아간다
@@ -228,16 +220,28 @@ export default function LeagueDetailPage() {
           )}
           <LeagueBadges rankingMode={league.rankingMode} visibility={league.visibility} />
           {league.isOwner && (
-            <button
-              type="button"
-              onClick={() => {
-                clearMessage()
-                setSettingsOpen(true)
-              }}
-              className="ml-auto rounded border border-gray-300 px-3 py-1 text-sm whitespace-nowrap text-gray-700 hover:bg-gray-100"
-            >
-              리그 설정
-            </button>
+            <div className="ml-auto flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  clearMessage()
+                  setSettingsOpen(true)
+                }}
+                className="rounded border border-gray-300 px-3 py-1 text-sm whitespace-nowrap text-gray-700 hover:bg-gray-100"
+              >
+                리그 설정
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearMessage()
+                  setDeleteOpen(true)
+                }}
+                className="rounded border border-red-300 px-3 py-1 text-sm whitespace-nowrap text-red-700 hover:bg-red-50"
+              >
+                리그 삭제
+              </button>
+            </div>
           )}
         </div>
         <p className="mt-1 text-sm text-gray-500">
@@ -333,21 +337,20 @@ export default function LeagueDetailPage() {
         </div>
       )}
 
-      {league.isOwner && (
-        <div className="rounded-lg border border-red-200 bg-white p-4">
-          <h2 className="mb-1 font-semibold text-red-700">리그 삭제</h2>
-          <p className="mb-3 text-xs text-gray-500">
-            리그장만 할 수 있습니다. 플레이어 등록과 참가 기록이 모두 지워지고 되돌릴 수 없습니다.
+      {deleteOpen && (
+        <ConfirmModal
+          title="리그를 삭제할까요?"
+          confirmLabel="삭제"
+          confirmingLabel="삭제 중…"
+          onConfirm={handleDeleteLeague}
+          onClose={() => setDeleteOpen(false)}
+        >
+          <p className="mb-2 font-semibold break-all">{league.name}</p>
+          <p>
+            멤버 {league.memberCount}명의 참가 기록과 플레이어 {league.players.length}명의 등록이 모두 지워집니다.
+            <strong className="text-red-700"> 되돌릴 수 없습니다.</strong>
           </p>
-          <button
-            type="button"
-            onClick={handleDeleteLeague}
-            disabled={deleting}
-            className="rounded border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
-          >
-            {deleting ? '삭제 중…' : '리그 삭제'}
-          </button>
-        </div>
+        </ConfirmModal>
       )}
     </section>
   )
