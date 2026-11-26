@@ -2,7 +2,6 @@ import { useState } from 'react'
 
 import { getErrorMessage } from '../api/client.js'
 import { joinLeague } from '../api/league.js'
-import FormField from './FormField.jsx'
 import SubmitButton from './SubmitButton.jsx'
 
 /**
@@ -44,25 +43,38 @@ export default function JoinLeagueForm({ onJoined, onError, onSubmitStart }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
       <h2 className="mb-1 font-semibold">초대 코드로 참가</h2>
       <p className="mb-3 text-xs text-gray-500">친구에게 받은 8자리 코드를 입력하세요</p>
-      <FormField
-        id="inviteCode"
-        label="초대 코드"
-        type="text"
-        autoComplete="off"
-        autoCapitalize="characters"
-        spellCheck={false}
-        placeholder="예: A1B2C3D4"
-        className="font-mono uppercase"
-        value={code}
-        onChange={(event) => setCode(event.target.value.toUpperCase())}
-        error={fieldError}
-      />
-      <SubmitButton loading={submitting} loadingText="참가하는 중…">
-        참가하기
-      </SubmitButton>
+      {/* 입력 칸과 버튼을 카드 아래쪽에 붙여서 왼쪽 "리그 찾기·만들기" 카드의 두 버튼과 높이를 맞춘다 (사용자 요청).
+          "초대 코드" 글자는 화면에서 숨기고 화면 낭독기에만 읽힌다 */}
+      <div className="mt-auto">
+        <label htmlFor="inviteCode" className="sr-only">초대 코드</label>
+        <input
+          id="inviteCode"
+          name="inviteCode"
+          type="text"
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          placeholder="예: A1B2C3D4"
+          value={code}
+          onChange={(event) => setCode(event.target.value.toUpperCase())}
+          aria-invalid={fieldError ? true : undefined}
+          aria-describedby={fieldError ? 'inviteCode-error' : undefined}
+          className={`mb-2 w-full rounded border px-4 py-2 font-mono text-sm uppercase outline-none focus:ring-2 ${
+            fieldError ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-blue-200'
+          }`}
+        />
+        {fieldError && (
+          <p id="inviteCode-error" className="-mt-1 mb-2 text-xs text-red-600">
+            {fieldError}
+          </p>
+        )}
+        <SubmitButton loading={submitting} loadingText="참가하는 중…">
+          참가하기
+        </SubmitButton>
+      </div>
     </form>
   )
 }
