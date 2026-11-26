@@ -33,6 +33,10 @@ public interface LeagueUserRepository extends JpaRepository<LeagueUser, Long> {
     @Query("select lu from LeagueUser lu join fetch lu.league where lu.user.id = :userId order by lu.id")
     List<LeagueUser> findAllWithLeagueByUserId(@Param("userId") Long userId);
 
+    /** 리그 멤버 목록 (T4-6 멤버 카드): 회원 닉네임까지 한 번에(N+1 방지), 참가한 순서 */
+    @Query("select lu from LeagueUser lu join fetch lu.user where lu.league.id = :leagueId order by lu.id")
+    List<LeagueUser> findAllWithUserByLeagueId(@Param("leagueId") Long leagueId);
+
     /** 여러 리그의 참가 회원 수를 한 번의 GROUP BY 쿼리로 센다 */
     @Query("""
             select new io.github.limjunhee.lpranking.league.repository.LeagueMemberCount(lu.league.id, count(lu))

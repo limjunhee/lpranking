@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import { getErrorMessage } from '../api/client.js'
-import { fetchPublicLeagues, joinPublicLeague } from '../api/league.js'
+import { cancelJoinRequest, fetchPublicLeagues, joinPublicLeague, requestJoin } from '../api/league.js'
 import ErrorAlert from '../components/ErrorAlert.jsx'
 import LeagueBadges from '../components/LeagueBadges.jsx'
 import SuccessAlert from '../components/SuccessAlert.jsx'
@@ -14,6 +14,7 @@ import { formatDate } from '../format.js'
  * - 공개 리그를 최신순으로 한 페이지 20개. 이름 검색은 "검색" 버튼이나 Enter로 (입력할 때마다 요청하지 않게)
  * - 카드: 이름(누르면 리그 상세. 멤버가 아니어도 읽기 전용으로 볼 수 있음), 티어 랭킹 배지, 리그장, 멤버·플레이어 수, 만든 날
  * - 이미 들어간 리그는 "참가함", 아니면 "참가하기"(초대 코드 없이 바로). 결과는 위쪽 한 자리 (T3-5와 같은 방식)
+ * - 승인 후 참가 리그(T4-6)는 "참가 신청", 신청해 두었으면 "신청 중 · 취소"
  * - 아래: 이전 / 다음, "2 / 5 페이지"
  */
 export default function LeagueFindPage() {
@@ -66,6 +67,29 @@ export default function LeagueFindPage() {
       await load()
     } catch (error) {
       setMessage({ type: 'error', content: `참가하지 못했습니다: ${getErrorMessage(error)}` })
+    } finally {
+      setJoiningId(null)
+    }
+  }
+
+  // 승인 후 참가 리그(T4-6): 신청·취소. 결과는 위쪽 한 자리에, 목록은 다시 불러와 버튼 상태를 바꾼다
+  const handleRequest = async (league, cancel) => {
+    setMessage(null)
+    setJoiningId(league.id)
+    try {
+      if (cancel) {
+        await cancelJoinRequest(league.id)
+        setMessage({ type: 'success', content: <><strong className="break-all">{league.name}</strong> 참가 신청을 취소했습니다.</> })
+      } else {
+        await requestJoin(league.id)
+        setMessage({
+          type: 'success',
+          content: <><strong className="break-all">{league.name}</strong>에 참가 신청을 보냈습니다. 리그장이 승인하면 내 리그 목록에 나타납니다.</>,
+        })
+      }
+      await load()
+    } catch (error) {
+      setMessage({ type: 'error', content: `${cancel ? '신청을 취소하지' : '참가 신청하지'} 못했습니다: ${getErrorMessage(error)}` })
     } finally {
       setJoiningId(null)
     }
@@ -136,7 +160,7 @@ export default function LeagueFindPage() {
                   {league.name}
                 </Link>
                 <div className="mb-1 flex flex-wrap gap-1">
-                  <LeagueBadges rankingMode={league.rankingMode} />
+                  <LeagueBadges rankingMode={league.rankingMode} joinPolicy={league.joinPolicy} publicOnly />
                 </div>
                 <p className="text-sm text-gray-500">
                   리그장 <span className="break-keep">{league.ownerNickname}</span> · 멤버 {league.memberCount}명 · 플레이어{' '}
@@ -152,6 +176,26 @@ export default function LeagueFindPage() {
                       참가함 · 리그로 가기
                       <span className="sr-only">: {league.name}</span>
                     </Link>
+                  ) : league.joinPolicy === 'APPROVAL' && league.requested ? (
+                    <button
+                      type="button"
+                      onClick={() => handleRequest(league, true)}
+                      disabled={joiningId !== null}
+                      className="w-full rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-60"
+                    >
+                      {joiningId === league.id ? '취소하는 중…' : '신청 중 · 취소'}
+                      <span className="sr-only">: {league.name}</span>
+                    </button>
+                  ) : league.joinPolicy === 'APPROVAL' ? (
+                    <button
+                      type="button"
+                      onClick={() => handleRequest(league, false)}
+                      disabled={joiningId !== null}
+                      className="w-full rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                    >
+                      {joiningId === league.id ? '신청하는 중…' : '참가 신청'}
+                      <span className="sr-only">: {league.name}</span>
+                    </button>
                   ) : (
                     <button
                       type="button"

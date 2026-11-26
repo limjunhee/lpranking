@@ -2,8 +2,10 @@ import { useEffect, useId, useRef, useState } from 'react'
 
 import { getErrorMessage } from '../api/client.js'
 import {
+  DEFAULT_JOIN_POLICY,
   DEFAULT_RANKING_MODE,
   DEFAULT_VISIBILITY,
+  JOIN_POLICIES,
   LEAGUE_NAME_MAX,
   RANKING_MODES,
   VISIBILITIES,
@@ -55,7 +57,8 @@ function OptionGroup({ legend, name, options, value, onChange }) {
 
 /**
  * 리그 만들기·리그 설정 창 (T4-4). 두 경우가 같은 모양이라 하나로 쓴다.
- * - 이름(1~30자, 서버와 같은 규칙), 랭킹 방식(주간 상승량/티어), 공개 여부(비공개/공개)
+ * - 이름(1~30자, 서버와 같은 규칙), 랭킹 방식(주간 상승량/티어), 공개 여부(비공개/공개),
+ *   공개를 고르면 참가 방식(자유 참가/승인 후 참가, T4-6). 비공개로 두면 참가 방식은 지금 값 그대로 보낸다
  * - 공개를 고르면 Riot ID와 순위가 모두에게 보인다는 안내 (README "본인 동의 후 등록" 원칙)
  * - onSubmit(settings)는 서버에 보내는 함수(Promise). 실패하면 창 안에 오류를 보여 준다
  *   (창이 위쪽 안내 자리를 가리므로). 성공하면 부른 쪽이 창을 닫고 위쪽에 안내한다
@@ -65,6 +68,7 @@ export default function LeagueSettingsModal({ title, submitLabel, submittingLabe
   const [name, setName] = useState(initial?.name ?? '')
   const [rankingMode, setRankingMode] = useState(initial?.rankingMode ?? DEFAULT_RANKING_MODE)
   const [visibility, setVisibility] = useState(initial?.visibility ?? DEFAULT_VISIBILITY)
+  const [joinPolicy, setJoinPolicy] = useState(initial?.joinPolicy ?? DEFAULT_JOIN_POLICY)
   const [fieldError, setFieldError] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -117,7 +121,7 @@ export default function LeagueSettingsModal({ title, submitLabel, submittingLabe
     setError('')
     setSubmitting(true)
     try {
-      await onSubmit({ name: trimmed, rankingMode, visibility })
+      await onSubmit({ name: trimmed, rankingMode, visibility, joinPolicy })
     } catch (err) {
       setError(getErrorMessage(err))
       setSubmitting(false)
@@ -167,6 +171,9 @@ export default function LeagueSettingsModal({ title, submitLabel, submittingLabe
           />
           <OptionGroup legend="랭킹 방식" name="rankingMode" options={RANKING_MODES} value={rankingMode} onChange={setRankingMode} />
           <OptionGroup legend="공개 여부" name="visibility" options={VISIBILITIES} value={visibility} onChange={setVisibility} />
+          {visibility === 'PUBLIC' && (
+            <OptionGroup legend="참가 방식" name="joinPolicy" options={JOIN_POLICIES} value={joinPolicy} onChange={setJoinPolicy} />
+          )}
           {visibility === 'PUBLIC' && (
             <p className="mb-4 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
               공개하면 리그 찾기에 보이고, 이 리그에 등록된 Riot ID와 순위가 로그인한 모든 사용자에게 보입니다.

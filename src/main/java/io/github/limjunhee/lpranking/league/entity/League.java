@@ -26,6 +26,7 @@ import lombok.NoArgsConstructor;
  * - rankingMode·visibility(T4-4): 운영 DB는 ddl-auto=update로 칸이 추가되므로, 이미 있는 리그에 값이 채워지도록
  *   DB 기본값(default)을 같이 준다. 기본값 없이 NOT NULL 칸을 추가하면 기존 행에 빈 문자열이 들어가 읽을 때 오류가 난다.
  *   MySQL enum 대신 varchar로 둔 이유: ddl-auto=update는 나중에 enum 값을 추가해도 칸 정의를 고치지 않는다.
+ * - joinPolicy(T4-6): 공개 리그의 참가 방식. 같은 이유로 DB 기본값('OPEN')과 varchar
  */
 @Entity
 @Table(name = "leagues", uniqueConstraints = @UniqueConstraint(name = "uk_leagues_invite_code", columnNames = "invite_code"))
@@ -63,33 +64,52 @@ public class League extends BaseTimeEntity {
             columnDefinition = "varchar(20) default 'PRIVATE' not null")
     private LeagueVisibility visibility = LeagueVisibility.PRIVATE;
 
-    private League(String name, String inviteCode, User owner, RankingMode rankingMode, LeagueVisibility visibility) {
+    /** 공개 리그의 참가 방식 (T4-6). 기존 리그는 DB 기본값으로 OPEN(바로 참가) */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "join_policy", nullable = false, length = 20,
+            columnDefinition = "varchar(20) default 'OPEN' not null")
+    private JoinPolicy joinPolicy = JoinPolicy.OPEN;
+
+    private League(String name, String inviteCode, User owner, RankingMode rankingMode, LeagueVisibility visibility,
+            JoinPolicy joinPolicy) {
         this.name = name;
         this.inviteCode = inviteCode;
         this.owner = owner;
         this.rankingMode = rankingMode;
         this.visibility = visibility;
+        this.joinPolicy = joinPolicy;
     }
 
-    /** 기본 설정(주간 상승량, 비공개)으로 만든다 */
+    /** 기본 설정(주간 상승량, 비공개, 바로 참가)으로 만든다 */
     public static League create(String name, String inviteCode, User owner) {
-        return new League(name, inviteCode, owner, RankingMode.WEEKLY_GAIN, LeagueVisibility.PRIVATE);
+        return new League(name, inviteCode, owner, RankingMode.WEEKLY_GAIN, LeagueVisibility.PRIVATE, JoinPolicy.OPEN);
     }
 
     public static League create(String name, String inviteCode, User owner,
             RankingMode rankingMode, LeagueVisibility visibility) {
-        return new League(name, inviteCode, owner, rankingMode, visibility);
+        return new League(name, inviteCode, owner, rankingMode, visibility, JoinPolicy.OPEN);
     }
 
-    /** 리그 설정 변경 (T4-4, 리그장만. 권한은 서비스가 확인한다) */
-    public void updateSettings(String name, RankingMode rankingMode, LeagueVisibility visibility) {
+    public static League create(String name, String inviteCode, User owner,
+            RankingMode rankingMode, LeagueVisibility visibility, JoinPolicy joinPolicy) {
+        return new League(name, inviteCode, owner, rankingMode, visibility, joinPolicy);
+    }
+
+    /** 리그 설정 변경 (T4-4·T4-6, 리그장만. 권한은 서비스가 확인한다) */
+    public void updateSettings(String name, RankingMode rankingMode, LeagueVisibility visibility, JoinPolicy joinPolicy) {
         this.name = name;
         this.rankingMode = rankingMode;
         this.visibility = visibility;
+        this.joinPolicy = joinPolicy;
     }
 
     public boolean isPublic() {
         return visibility == LeagueVisibility.PUBLIC;
+    }
+
+    /** 공개이면서 승인 후 참가인 리그 (T4-6). 이 리그는 "참가하기" 대신 "참가 신청" */
+    public boolean requiresApproval() {
+        return isPublic() && joinPolicy == JoinPolicy.APPROVAL;
     }
 
     /**

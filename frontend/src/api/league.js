@@ -62,6 +62,38 @@ export async function leaveLeague(leagueId) {
   await client.delete(`/leagues/${leagueId}/members/me`)
 }
 
+/** 리그 멤버 목록 (T4-6, 멤버만). 응답: [{ userId, nickname, owner, joinedAt }] 리그장이 맨 앞 */
+export async function fetchMembers(leagueId) {
+  const { data } = await client.get(`/leagues/${leagueId}/members`)
+  return data
+}
+
+/** 대기 중인 참가 신청 목록 (T4-6, 리그장만). 응답: [{ requestId, userId, nickname, requestedAt }] */
+export async function fetchJoinRequests(leagueId) {
+  const { data } = await client.get(`/leagues/${leagueId}/join-requests`)
+  return data
+}
+
+/** 참가 신청 (T4-6, 승인 후 참가 공개 리그) */
+export async function requestJoin(leagueId) {
+  const { data } = await client.post(`/leagues/${leagueId}/join-requests`)
+  return data
+}
+
+/** 내 참가 신청 취소 (T4-6) */
+export async function cancelJoinRequest(leagueId) {
+  await client.delete(`/leagues/${leagueId}/join-requests/me`)
+}
+
+/** 참가 신청 승인·거절 (T4-6, 리그장만) */
+export async function approveJoinRequest(leagueId, requestId) {
+  await client.post(`/leagues/${leagueId}/join-requests/${requestId}/approve`)
+}
+
+export async function rejectJoinRequest(leagueId, requestId) {
+  await client.delete(`/leagues/${leagueId}/join-requests/${requestId}`)
+}
+
 /** 리그 삭제 (리그장만). 플레이어 등록·참가 기록도 함께 지워진다 */
 export async function deleteLeague(leagueId) {
   await client.delete(`/leagues/${leagueId}`)

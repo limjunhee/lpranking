@@ -29,6 +29,13 @@ export function rankingModeLabel(mode) {
   return (RANKING_MODES.find((option) => option.value === mode) ?? RANKING_MODES[0]).label
 }
 
+/** 공개 리그의 참가 방식 (T4-6, 서버 JoinPolicy). 공개를 고를 때만 설정 창에 나온다 */
+export const JOIN_POLICIES = [
+  { value: 'OPEN', label: '자유 참가', description: '누구나 "참가하기"로 바로 들어옵니다' },
+  { value: 'APPROVAL', label: '승인 후 참가', description: '"참가 신청"을 받고 리그장이 승인하면 들어옵니다. 초대 코드는 언제나 바로 들어옵니다' },
+]
+
 /** 새 리그의 기본 설정 (서버 기본값과 같음) */
 export const DEFAULT_RANKING_MODE = 'WEEKLY_GAIN'
 export const DEFAULT_VISIBILITY = 'PRIVATE'
+export const DEFAULT_JOIN_POLICY = 'OPEN'

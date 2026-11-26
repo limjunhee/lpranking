@@ -4,10 +4,12 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { getErrorMessage } from '../api/client.js'
 import {
   deleteLeague,
+  cancelJoinRequest,
   fetchLeague,
   joinPublicLeague,
   leaveLeague,
   removePlayer,
+  requestJoin,
   updateLeagueSettings,
 } from '../api/league.js'
 import { fetchRanking } from '../api/ranking.js'
@@ -17,6 +19,7 @@ import ErrorAlert from '../components/ErrorAlert.jsx'
 import InviteCodeBox from '../components/InviteCodeBox.jsx'
 import LeagueBadges from '../components/LeagueBadges.jsx'
 import LeagueSettingsModal from '../components/LeagueSettingsModal.jsx'
+import MemberCard from '../components/MemberCard.jsx'
 import PlayerHistoryModal from '../components/PlayerHistoryModal.jsx'
 import RankingTable from '../components/RankingTable.jsx'
 import SuccessAlert from '../components/SuccessAlert.jsx'
@@ -30,6 +33,8 @@ import { formatDateTime, formatWeekStart, objectParticle } from '../format.js'
  * - 아래: Riot ID 등록 폼
  * - (리그장만) 제목 옆 "리그 설정"(T4-4)과 "리그 삭제". 삭제는 브라우저 확인 창 대신 경고 창(ConfirmModal)으로 묻는다 (사용자 요청)
  * - 공개 리그를 멤버가 아닌 사람이 보면(T4-5): "둘러보는 중" 안내와 "참가하기". 초대 코드·Riot ID 등록은 숨긴다(읽기 전용)
+ * - 승인 후 참가 공개 리그(T4-6)를 둘러보면 "참가 신청" / 신청해 두었으면 "신청 취소"
+ * - 멤버에게는 Riot ID 등록 카드 옆(좁은 화면은 아래)에 멤버 카드(멤버 목록, 리그장에게는 참가 신청 승인·거절, T4-6)
  * - 리그장이 아닌 멤버는 제목 줄 오른쪽에 빨간 "리그 나가기"(T4-5) → 경고 창. 리그장은 나갈 수 없고 리그 삭제만 (사용자 요청: 스크롤 없이 보이게)
  * - 결과 안내는 위쪽 한 자리 (성공 초록, 오류 빨강) — T3-5와 같은 방식
  * - 멤버가 아니면(403) 또는 없는 리그면(404) 그 메시지와 "내 리그로" 링크만 보여 준다.
@@ -135,6 +140,35 @@ export default function LeagueDetailPage() {
     }
   }
 
+  // 참가 신청·취소 (T4-6, 승인 후 참가 리그를 둘러볼 때): 결과를 위쪽 안내에 보여 주고 상세를 다시 불러온다
+  const handleRequest = async () => {
+    clearMessage()
+    setJoining(true)
+    try {
+      await requestJoin(leagueId)
+      showSuccess('참가 신청을 보냈습니다. 리그장이 승인하면 내 리그 목록에 나타납니다.')
+      await load()
+    } catch (error) {
+      showError(`참가 신청하지 못했습니다: ${getErrorMessage(error)}`)
+    } finally {
+      setJoining(false)
+    }
+  }
+
+  const handleCancelRequest = async () => {
+    clearMessage()
+    setJoining(true)
+    try {
+      await cancelJoinRequest(leagueId)
+      showSuccess('참가 신청을 취소했습니다.')
+      await load()
+    } catch (error) {
+      showError(`신청을 취소하지 못했습니다: ${getErrorMessage(error)}`)
+    } finally {
+      setJoining(false)
+    }
+  }
+
   // 리그 나가기 (T4-5, 리그장이 아닌 멤버): 경고 창에서 "나가기"를 누르면 부른다. 실패하면 경고 창 안에 오류
   const handleLeave = async () => {
     await leaveLeague(leagueId)
@@ -209,7 +243,7 @@ export default function LeagueDetailPage() {
           {league.isOwner && (
             <span className="rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">리그장</span>
           )}
-          <LeagueBadges rankingMode={league.rankingMode} visibility={league.visibility} />
+          <LeagueBadges rankingMode={league.rankingMode} visibility={league.visibility} joinPolicy={league.joinPolicy} />
           {league.isOwner && (
             <div className="ml-auto flex gap-2">
               <button
@@ -269,16 +303,42 @@ export default function LeagueDetailPage() {
       {browsing && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
           <p className="text-sm text-blue-900">
-            공개 리그를 둘러보는 중입니다. 참가하면 Riot ID를 등록하고 함께 겨룰 수 있습니다.
+            {league.joinPolicy !== 'APPROVAL' && '공개 리그를 둘러보는 중입니다. 참가하면 Riot ID를 등록하고 함께 겨룰 수 있습니다.'}
+            {league.joinPolicy === 'APPROVAL' && !league.requestPending &&
+              '승인 후 참가 리그입니다. 참가 신청을 하면 리그장이 승인한 뒤 들어올 수 있습니다.'}
+            {league.joinPolicy === 'APPROVAL' && league.requestPending &&
+              '참가 신청을 보냈습니다. 리그장이 승인하면 들어올 수 있습니다.'}
           </p>
-          <button
-            type="button"
-            onClick={handleJoin}
-            disabled={joining}
-            className="shrink-0 rounded bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
-          >
-            {joining ? '참가하는 중…' : '참가하기'}
-          </button>
+          {league.joinPolicy !== 'APPROVAL' && (
+            <button
+              type="button"
+              onClick={handleJoin}
+              disabled={joining}
+              className="shrink-0 rounded bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+            >
+              {joining ? '참가하는 중…' : '참가하기'}
+            </button>
+          )}
+          {league.joinPolicy === 'APPROVAL' && !league.requestPending && (
+            <button
+              type="button"
+              onClick={handleRequest}
+              disabled={joining}
+              className="shrink-0 rounded bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+            >
+              {joining ? '신청하는 중…' : '참가 신청'}
+            </button>
+          )}
+          {league.joinPolicy === 'APPROVAL' && league.requestPending && (
+            <button
+              type="button"
+              onClick={handleCancelRequest}
+              disabled={joining}
+              className="shrink-0 rounded border border-gray-300 bg-white px-4 py-1.5 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-60"
+            >
+              {joining ? '취소하는 중…' : '신청 취소'}
+            </button>
+          )}
         </div>
       )}
 
@@ -297,13 +357,14 @@ export default function LeagueDetailPage() {
       </div>
 
       {league.isMember && (
-        <div className="mb-8 max-w-md">
+        <div className="mb-8 grid items-start gap-4 md:grid-cols-2">
           <AddPlayerForm
             leagueId={leagueId}
             onRegistered={handleRegistered}
             onError={showError}
             onSubmitStart={clearMessage}
           />
+          <MemberCard leagueId={leagueId} isOwner={league.isOwner} onChanged={load} />
         </div>
       )}
 
@@ -312,7 +373,12 @@ export default function LeagueDetailPage() {
           title="리그 설정"
           submitLabel="저장"
           submittingLabel="저장 중…"
-          initial={{ name: league.name, rankingMode: league.rankingMode, visibility: league.visibility }}
+          initial={{
+            name: league.name,
+            rankingMode: league.rankingMode,
+            visibility: league.visibility,
+            joinPolicy: league.joinPolicy,
+          }}
           onSubmit={handleSaveSettings}
           onClose={() => setSettingsOpen(false)}
         />

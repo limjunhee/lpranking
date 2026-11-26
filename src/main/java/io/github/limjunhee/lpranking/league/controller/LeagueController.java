@@ -19,6 +19,7 @@ import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueDetailResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueJoinRequest;
+import io.github.limjunhee.lpranking.league.dto.LeagueMemberResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueSettingsRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueSummaryResponse;
 import io.github.limjunhee.lpranking.league.dto.PublicLeaguePageResponse;
@@ -70,11 +71,20 @@ public class LeagueController {
     }
 
     @Operation(summary = "공개 리그 바로 참가",
-            description = "초대 코드 없이 참가한다. 공개 리그만(비공개 403 LEAGUE_NOT_PUBLIC), 이미 멤버 409. 응답은 리그 상세.")
+            description = "초대 코드 없이 참가한다. 공개 리그만(비공개 403 LEAGUE_NOT_PUBLIC), 승인 후 참가 리그 403 JOIN_APPROVAL_REQUIRED, "
+                    + "이미 멤버 409. 응답은 리그 상세.")
     @PostMapping("/{leagueId}/join")
     public ResponseEntity<LeagueDetailResponse> joinPublicLeague(
             @AuthenticationPrincipal Long userId, @PathVariable Long leagueId) {
         return ResponseEntity.ok(leagueService.joinPublicLeague(userId, leagueId));
+    }
+
+    @Operation(summary = "리그 멤버 목록",
+            description = "멤버만 볼 수 있다(공개 리그를 둘러보는 사람도 403). 리그장이 맨 위, 나머지는 참가한 순서. 닉네임만.")
+    @GetMapping("/{leagueId}/members")
+    public ResponseEntity<List<LeagueMemberResponse>> getMembers(
+            @AuthenticationPrincipal Long userId, @PathVariable Long leagueId) {
+        return ResponseEntity.ok(leagueService.getMembers(userId, leagueId));
     }
 
     @Operation(summary = "리그 나가기",

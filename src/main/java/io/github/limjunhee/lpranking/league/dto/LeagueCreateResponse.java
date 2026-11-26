@@ -1,5 +1,6 @@
 package io.github.limjunhee.lpranking.league.dto;
 
+import io.github.limjunhee.lpranking.league.entity.JoinPolicy;
 import io.github.limjunhee.lpranking.league.entity.LeagueVisibility;
 import io.github.limjunhee.lpranking.league.entity.RankingMode;
 
@@ -13,6 +14,7 @@ public record LeagueCreateResponse(
         String name,
         RankingMode rankingMode,
         LeagueVisibility visibility,
+        JoinPolicy joinPolicy,
         String inviteCode,
         boolean isOwner,
         long memberCount,
