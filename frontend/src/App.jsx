@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import AppLayout from './components/AppLayout.jsx'
 import { PublicOnly, RequireAuth } from './components/RouteGuards.jsx'
 import LeagueDetailPage from './pages/LeagueDetailPage.jsx'
+import LeagueFindPage from './pages/LeagueFindPage.jsx'
 import LeagueListPage from './pages/LeagueListPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import SignupPage from './pages/SignupPage.jsx'
@@ -25,6 +26,7 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route path="/" element={<LeagueListPage />} />
+          <Route path="/leagues/find" element={<LeagueFindPage />} />
           <Route path="/leagues/:leagueId" element={<LeagueDetailPage />} />
         </Route>
       </Route>

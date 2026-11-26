@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
@@ -20,17 +21,20 @@ import io.github.limjunhee.lpranking.league.dto.LeagueDetailResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueJoinRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueSettingsRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueSummaryResponse;
+import io.github.limjunhee.lpranking.league.dto.PublicLeaguePageResponse;
 import io.github.limjunhee.lpranking.league.service.LeagueService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
 /**
  * 리그 API (명세 §8.2). 모두 로그인이 필요하다 (SecurityConfig의 anyRequest().authenticated()).
  * 컨트롤러는 로그인한 사용자 id와 요청을 서비스에 넘기기만 하고, 권한 검사는 서비스가 한다.
  */
-@Tag(name = "리그", description = "리그 생성, 초대 코드로 참가, 내 리그 목록, 리그 상세, 리그 설정, 리그 삭제")
+@Tag(name = "리그", description = "리그 생성, 초대 코드로 참가, 내 리그 목록, 리그 상세, 리그 설정, 리그 삭제, 리그 찾기(공개 리그), 공개 리그 바로 참가, 리그 나가기")
 @RestController
 @RequestMapping("/api/leagues")
 @RequiredArgsConstructor
@@ -54,13 +58,41 @@ public class LeagueController {
         return ResponseEntity.ok(leagueService.joinLeague(userId, request));
     }
 
+    @Operation(summary = "리그 찾기 (공개 리그 목록)",
+            description = "공개 리그를 최신순으로 한 페이지 20개. q: 이름 검색(포함, 대소문자 무시, 30자까지), page: 0부터. "
+                    + "joined는 내가 이미 참가했는지.")
+    @GetMapping("/public")
+    public ResponseEntity<PublicLeaguePageResponse> getPublicLeagues(
+            @AuthenticationPrincipal Long userId,
+            @RequestParam(required = false) @Size(max = 30) String q,
+            @RequestParam(defaultValue = "0") @Min(0) int page) {
+        return ResponseEntity.ok(leagueService.getPublicLeagues(userId, q, page));
+    }
+
+    @Operation(summary = "공개 리그 바로 참가",
+            description = "초대 코드 없이 참가한다. 공개 리그만(비공개 403 LEAGUE_NOT_PUBLIC), 이미 멤버 409. 응답은 리그 상세.")
+    @PostMapping("/{leagueId}/join")
+    public ResponseEntity<LeagueDetailResponse> joinPublicLeague(
+            @AuthenticationPrincipal Long userId, @PathVariable Long leagueId) {
+        return ResponseEntity.ok(leagueService.joinPublicLeague(userId, leagueId));
+    }
+
+    @Operation(summary = "리그 나가기",
+            description = "멤버가 스스로 나간다. 리그장은 나갈 수 없다(400 OWNER_CANNOT_LEAVE). 등록한 Riot ID는 리그에 남는다.")
+    @DeleteMapping("/{leagueId}/members/me")
+    public ResponseEntity<Void> leaveLeague(@AuthenticationPrincipal Long userId, @PathVariable Long leagueId) {
+        leagueService.leaveLeague(userId, leagueId);
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "내 리그 목록", description = "내가 참가한 리그 (리그장인 리그 포함)")
     @GetMapping
     public ResponseEntity<List<LeagueSummaryResponse>> getMyLeagues(@AuthenticationPrincipal Long userId) {
         return ResponseEntity.ok(leagueService.getMyLeagues(userId));
     }
 
-    @Operation(summary = "리그 상세", description = "리그 멤버만 볼 수 있다.")
+    @Operation(summary = "리그 상세",
+            description = "리그 멤버, 또는 공개 리그면 누구나 볼 수 있다. 멤버가 아니면 isMember=false, 초대 코드는 null.")
     @GetMapping("/{leagueId}")
     public ResponseEntity<LeagueDetailResponse> getLeague(
             @AuthenticationPrincipal Long userId, @PathVariable Long leagueId) {

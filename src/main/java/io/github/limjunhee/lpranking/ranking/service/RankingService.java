@@ -15,14 +15,11 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import io.github.limjunhee.lpranking.global.exception.BusinessException;
-import io.github.limjunhee.lpranking.global.exception.ErrorCode;
 import io.github.limjunhee.lpranking.league.entity.League;
 import io.github.limjunhee.lpranking.league.entity.LeaguePlayer;
 import io.github.limjunhee.lpranking.league.entity.RankingMode;
 import io.github.limjunhee.lpranking.league.repository.LeaguePlayerRepository;
-import io.github.limjunhee.lpranking.league.repository.LeagueRepository;
-import io.github.limjunhee.lpranking.league.repository.LeagueUserRepository;
+import io.github.limjunhee.lpranking.league.service.LeagueAccessChecker;
 import io.github.limjunhee.lpranking.player.entity.Player;
 import io.github.limjunhee.lpranking.player.entity.RankSnapshot;
 import io.github.limjunhee.lpranking.player.repository.RankSnapshotRepository;
@@ -57,20 +54,15 @@ public class RankingService {
     private static final BinaryOperator<RankSnapshot> LATER_SAVED = (a, b) -> a.getId() > b.getId() ? a : b;
     private static final BinaryOperator<RankSnapshot> EARLIER_SAVED = (a, b) -> a.getId() < b.getId() ? a : b;
 
-    private final LeagueRepository leagueRepository;
-    private final LeagueUserRepository leagueUserRepository;
+    private final LeagueAccessChecker leagueAccessChecker;
     private final LeaguePlayerRepository leaguePlayerRepository;
     private final RankSnapshotRepository rankSnapshotRepository;
     private final Clock clock;
 
     public RankingResponse getWeeklyRanking(Long userId, Long leagueId) {
-        // 리그 멤버만 볼 수 있다. 없는 리그는 404, 멤버가 아니면 403 (명세 §8.4, §8.5)
-        League league = leagueRepository.findById(leagueId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.LEAGUE_NOT_FOUND));
+        // 리그 멤버, 또는 공개 리그면 누구나 볼 수 있다(T4-5). 없는 리그는 404, 그 밖에는 403 (명세 §8.4, §8.5)
+        League league = leagueAccessChecker.requireViewable(userId, leagueId);
         RankingMode mode = league.getRankingMode();
-        if (!leagueUserRepository.existsByLeagueIdAndUserId(leagueId, userId)) {
-            throw new BusinessException(ErrorCode.NOT_LEAGUE_MEMBER);
-        }
 
         LocalDateTime weekStart = weekStart(LocalDateTime.now(clock));
         // 등록한 회원(addedBy)까지 한 번에 읽는다 (T4-3, 줄마다 닉네임을 보여 주므로 N+1 방지)

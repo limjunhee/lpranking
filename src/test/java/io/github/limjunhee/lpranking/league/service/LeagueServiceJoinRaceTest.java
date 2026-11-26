@@ -53,7 +53,8 @@ class LeagueServiceJoinRaceTest {
     @DisplayName("중복 확인을 통과했어도 저장 중 UNIQUE 제약에 걸리면 500이 아니라 ALREADY_JOINED")
     void uniqueViolationBecomesAlreadyJoined() {
         LeagueService leagueService =
-                new LeagueService(leagueRepository, leagueUserRepository, leaguePlayerRepository, userRepository, inviteCodeGenerator, 5);
+                new LeagueService(leagueRepository, leagueUserRepository, leaguePlayerRepository, userRepository, inviteCodeGenerator,
+                new LeagueAccessChecker(leagueRepository, leagueUserRepository), 5);
         User owner = User.create("owner@example.com", "hashed", "리그장");
         given(userRepository.findById(USER_ID)).willReturn(Optional.of(User.create("member@example.com", "hashed", "멤버")));
         given(leagueRepository.findByInviteCode(INVITE_CODE)).willReturn(Optional.of(League.create("우리 리그", INVITE_CODE, owner)));

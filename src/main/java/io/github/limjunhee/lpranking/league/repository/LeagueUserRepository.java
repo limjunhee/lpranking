@@ -22,6 +22,10 @@ public interface LeagueUserRepository extends JpaRepository<LeagueUser, Long> {
     /** 리그의 참가 회원 수 */
     long countByLeagueId(Long leagueId);
 
+    /** 이 회원이 참가한 리그 id 중 leagueIds에 든 것 (T4-5 리그 찾기의 "참가함" 표시, 한 번의 쿼리) */
+    @Query("select lu.league.id from LeagueUser lu where lu.user.id = :userId and lu.league.id in :leagueIds")
+    List<Long> findJoinedLeagueIds(@Param("userId") Long userId, @Param("leagueIds") Collection<Long> leagueIds);
+
     /**
      * 내가 참가한 리그 목록. 참가한 순서(먼저 참가한 리그가 앞)로 정렬한다.
      * join fetch: 리그 정보를 한 번에 가져와서, 목록을 돌며 리그마다 SELECT가 나가지 않게 한다(N+1 방지).

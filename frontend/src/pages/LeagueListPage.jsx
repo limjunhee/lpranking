@@ -115,7 +115,7 @@ export default function LeagueListPage() {
 
       {loadStatus === 'ready' && leagues.length === 0 && (
         <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
-          아직 참가한 리그가 없습니다. 리그를 만들거나 초대 코드로 참가해 보세요.
+          아직 참가한 리그가 없습니다. 리그를 찾아 참가하거나, 새로 만들거나, 초대 코드로 참가해 보세요.
         </p>
       )}
 

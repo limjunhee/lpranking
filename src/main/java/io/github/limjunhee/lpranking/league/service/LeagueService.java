@@ -3,10 +3,14 @@ package io.github.limjunhee.lpranking.league.service;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,10 +23,13 @@ import io.github.limjunhee.lpranking.league.dto.LeagueJoinRequest;
 import io.github.limjunhee.lpranking.league.dto.LeaguePlayerResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueSettingsRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueSummaryResponse;
+import io.github.limjunhee.lpranking.league.dto.PublicLeaguePageResponse;
+import io.github.limjunhee.lpranking.league.dto.PublicLeagueResponse;
 import io.github.limjunhee.lpranking.league.entity.League;
 import io.github.limjunhee.lpranking.league.entity.LeaguePlayer;
 import io.github.limjunhee.lpranking.league.entity.LeagueRole;
 import io.github.limjunhee.lpranking.league.entity.LeagueUser;
+import io.github.limjunhee.lpranking.league.entity.LeagueVisibility;
 import io.github.limjunhee.lpranking.league.repository.LeagueMemberCount;
 import io.github.limjunhee.lpranking.league.repository.LeaguePlayerCount;
 import io.github.limjunhee.lpranking.league.repository.LeaguePlayerRepository;
@@ -46,11 +53,18 @@ public class LeagueService {
     /** 초대 코드가 기존 코드와 겹칠 때 다시 만드는 최대 횟수 (명세 §6.2) */
     static final int MAX_INVITE_CODE_ATTEMPTS = 5;
 
+    /** 리그 찾기 한 페이지의 리그 수 (T4-5) */
+    public static final int PUBLIC_PAGE_SIZE = 20;
+
+    /** 리그 찾기 정렬: 최신순(만든 시각 → 같으면 id) (T4-5) */
+    private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+
     private final LeagueRepository leagueRepository;
     private final LeagueUserRepository leagueUserRepository;
     private final LeaguePlayerRepository leaguePlayerRepository;
     private final UserRepository userRepository;
     private final InviteCodeGenerator inviteCodeGenerator;
+    private final LeagueAccessChecker leagueAccessChecker;
     private final int maxOwnedLeagues;
 
     public LeagueService(
@@ -59,12 +73,14 @@ public class LeagueService {
             LeaguePlayerRepository leaguePlayerRepository,
             UserRepository userRepository,
             InviteCodeGenerator inviteCodeGenerator,
+            LeagueAccessChecker leagueAccessChecker,
             @Value("${lpranking.league.max-owned-leagues}") int maxOwnedLeagues) {
         this.leagueRepository = leagueRepository;
         this.leagueUserRepository = leagueUserRepository;
         this.leaguePlayerRepository = leaguePlayerRepository;
         this.userRepository = userRepository;
         this.inviteCodeGenerator = inviteCodeGenerator;
+        this.leagueAccessChecker = leagueAccessChecker;
         this.maxOwnedLeagues = maxOwnedLeagues;
     }
 
@@ -114,7 +130,89 @@ public class LeagueService {
             throw new BusinessException(ErrorCode.ALREADY_JOINED);
         }
 
-        return toDetailResponse(league, userId);
+        return toDetailResponse(league, userId, true);
+    }
+
+    /**
+     * 공개 리그 바로 참가 (T4-5): 초대 코드 없이 "참가하기"로 들어온다. 공개(PUBLIC) 리그만.
+     * 없는 리그 404, 비공개 403(LEAGUE_NOT_PUBLIC, 초대 코드로 참가), 이미 멤버 409(ALREADY_JOINED).
+     * 동시 클릭은 초대 코드 참가와 같이 UNIQUE 제약을 최종 방어선으로 409로 바꾼다.
+     */
+    @Transactional
+    public LeagueDetailResponse joinPublicLeague(Long userId, Long leagueId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        League league = findLeague(leagueId);
+        if (!league.isPublic()) {
+            throw new BusinessException(ErrorCode.LEAGUE_NOT_PUBLIC);
+        }
+        if (leagueUserRepository.existsByLeagueIdAndUserId(leagueId, userId)) {
+            throw new BusinessException(ErrorCode.ALREADY_JOINED);
+        }
+        try {
+            leagueUserRepository.saveAndFlush(LeagueUser.of(league, user, LeagueRole.MEMBER));
+        } catch (DataIntegrityViolationException e) {
+            throw new BusinessException(ErrorCode.ALREADY_JOINED);
+        }
+
+        return toDetailResponse(league, userId, true);
+    }
+
+    /**
+     * 리그 나가기 (T4-5): 멤버가 스스로 나간다. 참가 기록만 지우고, 그 사람이 등록한 Riot ID는 리그에 남긴다
+     * (다른 멤버의 순위표를 망치지 않게. league_players.added_by가 그 회원을 계속 가리켜도 회원은 남아 있으므로 문제없다).
+     * 리그장은 나갈 수 없다(400 OWNER_CANNOT_LEAVE, 리그 삭제만). 멤버가 아니면 403, 없는 리그 404.
+     */
+    @Transactional
+    public void leaveLeague(Long userId, Long leagueId) {
+        League league = findLeague(leagueId);
+        if (league.isOwnedBy(userId)) {
+            throw new BusinessException(ErrorCode.OWNER_CANNOT_LEAVE);
+        }
+        LeagueUser membership = leagueUserRepository.findByLeagueIdAndUserId(leagueId, userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_LEAGUE_MEMBER));
+        leagueUserRepository.delete(membership);
+    }
+
+    /**
+     * 공개 리그 목록 (T4-5 리그 찾기): 최신순, 한 페이지 20개, 이름 검색(포함, 대소문자 무시, 앞뒤 공백 무시).
+     * 쿼리 수는 리그 수와 관계없다: ① 리그 + 리그장(join fetch, 페이지) ② 전체 개수 ③ 회원 수 ④ 플레이어 수 ⑤ 내가 참가한 리그.
+     * 검색어의 %, _ 는 "아무 글자"가 아니라 글자 그대로 찾는다.
+     */
+    public PublicLeaguePageResponse getPublicLeagues(Long userId, String query, int page) {
+        String keyword = query == null ? "" : query.strip();
+        Page<League> result = leagueRepository.findAllByVisibilityAndNameLike(LeagueVisibility.PUBLIC,
+                "%" + escapeLike(keyword) + "%", PageRequest.of(page, PUBLIC_PAGE_SIZE, NEWEST_FIRST));
+
+        List<League> leagues = result.getContent();
+        List<PublicLeagueResponse> rows = List.of();
+        if (!leagues.isEmpty()) {
+            List<Long> leagueIds = leagues.stream().map(League::getId).toList();
+            Map<Long, Long> memberCounts = leagueUserRepository.countMembersByLeagueIds(leagueIds).stream()
+                    .collect(Collectors.toMap(LeagueMemberCount::leagueId, LeagueMemberCount::memberCount));
+            Map<Long, Long> playerCounts = leaguePlayerRepository.countPlayersByLeagueIds(leagueIds).stream()
+                    .collect(Collectors.toMap(LeaguePlayerCount::leagueId, LeaguePlayerCount::playerCount));
+            Set<Long> joined = Set.copyOf(leagueUserRepository.findJoinedLeagueIds(userId, leagueIds));
+
+            rows = leagues.stream()
+                    .map(league -> new PublicLeagueResponse(
+                            league.getId(),
+                            league.getName(),
+                            league.getRankingMode(),
+                            league.getOwner().getNickname(),
+                            memberCounts.getOrDefault(league.getId(), 0L),
+                            playerCounts.getOrDefault(league.getId(), 0L),
+                            league.getCreatedAt(),
+                            joined.contains(league.getId())))
+                    .toList();
+        }
+        return new PublicLeaguePageResponse(rows, result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages());
+    }
+
+    /** LIKE 패턴의 특수 글자를 글자 그대로 찾게 '!'를 앞에 붙인다 (저장소 쿼리의 escape '!'와 짝) */
+    static String escapeLike(String keyword) {
+        return keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     /**
@@ -150,20 +248,19 @@ public class LeagueService {
     }
 
     /**
-     * 리그 상세: 리그 멤버만 볼 수 있다.
-     * 없는 리그는 404(LEAGUE_NOT_FOUND), 멤버가 아니면 403(NOT_LEAGUE_MEMBER) (명세 §8.2, §8.5).
+     * 리그 상세: 리그 멤버, 또는 공개 리그면 로그인한 누구나 볼 수 있다(T4-5, 읽기 전용).
+     * 없는 리그는 404(LEAGUE_NOT_FOUND), 비공개 리그의 멤버가 아니면 403(NOT_LEAGUE_MEMBER) (명세 §8.2, §8.5).
+     * 멤버가 아니면 isMember=false이고 초대 코드는 비운다.
      */
     public LeagueDetailResponse getLeague(Long userId, Long leagueId) {
-        League league = findLeague(leagueId);
-        if (!leagueUserRepository.existsByLeagueIdAndUserId(leagueId, userId)) {
-            throw new BusinessException(ErrorCode.NOT_LEAGUE_MEMBER);
-        }
+        League league = leagueAccessChecker.requireViewable(userId, leagueId);
+        boolean isMember = leagueUserRepository.existsByLeagueIdAndUserId(leagueId, userId);
 
-        return toDetailResponse(league, userId);
+        return toDetailResponse(league, userId, isMember);
     }
 
-    /** 리그 상세 응답 (상세 API와 참가 API가 같은 모양을 쓴다, 명세 §8.2) */
-    private LeagueDetailResponse toDetailResponse(League league, Long userId) {
+    /** 리그 상세 응답 (상세 API와 참가 API가 같은 모양을 쓴다, 명세 §8.2). 초대 코드는 멤버에게만 */
+    private LeagueDetailResponse toDetailResponse(League league, Long userId, boolean isMember) {
         List<LeaguePlayerResponse> players = leaguePlayerRepository.findAllWithPlayerByLeagueId(league.getId()).stream()
                 .map(LeaguePlayer::getPlayer)
                 .sorted(Player.riotIdOrder())
@@ -175,8 +272,9 @@ public class LeagueService {
                 league.getName(),
                 league.getRankingMode(),
                 league.getVisibility(),
-                league.getInviteCode(),
+                isMember ? league.getInviteCode() : null,
                 league.isOwnedBy(userId),
+                isMember,
                 leagueUserRepository.countByLeagueId(league.getId()),
                 players);
     }
@@ -194,7 +292,7 @@ public class LeagueService {
         }
 
         league.updateSettings(request.name(), request.rankingMode(), request.visibility());
-        return toDetailResponse(league, userId);
+        return toDetailResponse(league, userId, true);
     }
 
     /**

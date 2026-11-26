@@ -23,6 +23,16 @@ export function formatDateTime(text) {
   return `${month}월 ${day}일 ${pad(hour)}:${pad(minute)}`
 }
 
+/** 날짜만: "2026년 11월 25일" (리그 찾기의 만든 날, T4-5). 값이 없으면 null */
+export function formatDate(text) {
+  if (!text) {
+    return null
+  }
+  const [year] = text.split('-').map(Number)
+  const { month, day } = parseLocalDateTime(text)
+  return `${year}년 ${month}월 ${day}일`
+}
+
 /** 주 시작: "11월 16일(월)" */
 export function formatWeekStart(text) {
   const { month, day, weekday } = parseLocalDateTime(text)

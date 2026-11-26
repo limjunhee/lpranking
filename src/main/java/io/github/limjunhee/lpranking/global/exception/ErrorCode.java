@@ -29,6 +29,10 @@ public enum ErrorCode {
     INVALID_INVITE_CODE(HttpStatus.NOT_FOUND, "유효하지 않은 초대 코드입니다."),
     ALREADY_JOINED(HttpStatus.CONFLICT, "이미 참가한 리그입니다."),
     LEAGUE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "리그는 최대 5개까지 만들 수 있습니다."),
+    // 공개 리그 바로 참가(T4-5): 비공개 리그는 초대 코드로만
+    LEAGUE_NOT_PUBLIC(HttpStatus.FORBIDDEN, "공개 리그가 아닙니다. 초대 코드로 참가해 주세요."),
+    // 리그 나가기(T4-5): 리그장은 나갈 수 없고 리그를 삭제해야 한다
+    OWNER_CANNOT_LEAVE(HttpStatus.BAD_REQUEST, "리그장은 리그를 나갈 수 없습니다. 리그를 삭제해 주세요."),
 
     // 플레이어
     LEAGUE_PLAYER_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "리그에는 최대 20명까지 등록할 수 있습니다."),

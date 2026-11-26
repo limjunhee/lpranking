@@ -2,7 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
 import { getErrorMessage } from '../api/client.js'
-import { deleteLeague, fetchLeague, removePlayer, updateLeagueSettings } from '../api/league.js'
+import {
+  deleteLeague,
+  fetchLeague,
+  joinPublicLeague,
+  leaveLeague,
+  removePlayer,
+  updateLeagueSettings,
+} from '../api/league.js'
 import { fetchRanking } from '../api/ranking.js'
 import AddPlayerForm from '../components/AddPlayerForm.jsx'
 import ErrorAlert from '../components/ErrorAlert.jsx'
@@ -21,6 +28,8 @@ import { formatDateTime, formatWeekStart, objectParticle } from '../format.js'
  * - 가운데: 랭킹 표. 리그의 랭킹 방식(T4-4)에 따라 "주간 랭킹"(상승량순) 또는 "티어 랭킹"(현재 점수순)
  * - 아래: Riot ID 등록 폼, (리그장만) 리그 삭제
  * - (리그장만) 제목 옆 "리그 설정": 이름·랭킹 방식·공개 여부를 바꾸는 창 (T4-4)
+ * - 공개 리그를 멤버가 아닌 사람이 보면(T4-5): "둘러보는 중" 안내와 "참가하기". 초대 코드·Riot ID 등록은 숨긴다(읽기 전용)
+ * - 리그장이 아닌 멤버는 맨 아래 "리그 나가기"(T4-5). 리그장은 나갈 수 없고 리그 삭제만
  * - 결과 안내는 위쪽 한 자리 (성공 초록, 오류 빨강) — T3-5와 같은 방식
  * - 멤버가 아니면(403) 또는 없는 리그면(404) 그 메시지와 "내 리그로" 링크만 보여 준다.
  *   화면 이동(RequireAuth)은 로그인만 보고, 실제 권한은 백엔드가 판단한다 (명세 §9.2)
@@ -41,6 +50,8 @@ export default function LeagueDetailPage() {
   const [removingPlayerId, setRemovingPlayerId] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [joining, setJoining] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   // 이력 그래프를 보고 있는 플레이어 (랭킹 표의 한 줄). null이면 모달 닫힘
   const [selectedPlayer, setSelectedPlayer] = useState(null)
   // 모달이 Esc 처리를 매번 다시 걸지 않도록 같은 함수를 유지한다
@@ -108,6 +119,37 @@ export default function LeagueDetailPage() {
     await load()
   }
 
+  // 공개 리그 바로 참가 (T4-5): 참가하면 멤버 화면(초대 코드·등록 폼)으로 다시 불러온다
+  const handleJoin = async () => {
+    clearMessage()
+    setJoining(true)
+    try {
+      await joinPublicLeague(leagueId)
+      showSuccess('리그에 참가했습니다. 이제 Riot ID를 등록하고 함께 겨룰 수 있습니다.')
+      await load()
+    } catch (error) {
+      showError(`참가하지 못했습니다: ${getErrorMessage(error)}`)
+    } finally {
+      setJoining(false)
+    }
+  }
+
+  // 리그 나가기 (T4-5, 리그장이 아닌 멤버): 내 리그 목록으로 가서 결과를 보여 준다
+  const handleLeave = async () => {
+    if (!window.confirm(`리그에서 나갈까요?\n${league.name}\n내가 등록한 Riot ID는 리그에 남습니다.`)) {
+      return
+    }
+    clearMessage()
+    setLeaving(true)
+    try {
+      await leaveLeague(leagueId)
+      navigate('/', { state: { flash: `리그에서 나왔습니다: ${league.name}` } })
+    } catch (error) {
+      showError(`나가지 못했습니다: ${getErrorMessage(error)}`)
+      setLeaving(false)
+    }
+  }
+
   const handleDeleteLeague = async () => {
     if (!window.confirm(`리그를 삭제할까요?\n${league.name}\n플레이어 등록과 참가 기록이 모두 지워지고 되돌릴 수 없습니다.`)) {
       return
@@ -124,7 +166,13 @@ export default function LeagueDetailPage() {
     }
   }
 
-  const backLink = (
+  // 둘러보는 중(멤버 아님)이면 리그 찾기로, 아니면 내 리그로 돌아간다
+  const browsing = league && !league.isMember
+  const backLink = browsing ? (
+    <Link to="/leagues/find" className="text-sm text-blue-600 hover:underline">
+      ← 리그 찾기
+    </Link>
+  ) : (
     <Link to="/" className="text-sm text-blue-600 hover:underline">
       ← 내 리그
     </Link>
@@ -196,10 +244,12 @@ export default function LeagueDetailPage() {
           멤버 {league.memberCount}명 · 플레이어 {league.players.length}/{MAX_PLAYERS_PER_LEAGUE}명
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
-          <InviteCodeBox
-            code={league.inviteCode}
-            onCopyFailed={() => showError('복사하지 못했습니다. 코드를 직접 선택해 복사해 주세요.')}
-          />
+          {league.isMember && (
+            <InviteCodeBox
+              code={league.inviteCode}
+              onCopyFailed={() => showError('복사하지 못했습니다. 코드를 직접 선택해 복사해 주세요.')}
+            />
+          )}
           <span className="text-sm text-gray-500">
             마지막 갱신: {updatedAt ?? '아직 수집 전'}
           </span>
@@ -208,6 +258,22 @@ export default function LeagueDetailPage() {
 
       {message?.type === 'success' && <SuccessAlert>{message.content}</SuccessAlert>}
       {message?.type === 'error' && <ErrorAlert message={message.content} />}
+
+      {browsing && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
+          <p className="text-sm text-blue-900">
+            공개 리그를 둘러보는 중입니다. 참가하면 Riot ID를 등록하고 함께 겨룰 수 있습니다.
+          </p>
+          <button
+            type="button"
+            onClick={handleJoin}
+            disabled={joining}
+            className="shrink-0 rounded bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+          >
+            {joining ? '참가하는 중…' : '참가하기'}
+          </button>
+        </div>
+      )}
 
       <div className="mb-2 flex items-baseline justify-between">
         <h2 className="font-semibold">{ranking.rankingMode === 'TIER' ? '티어 랭킹' : '주간 랭킹'}</h2>
@@ -223,14 +289,16 @@ export default function LeagueDetailPage() {
         />
       </div>
 
-      <div className="mb-8 max-w-md">
-        <AddPlayerForm
-          leagueId={leagueId}
-          onRegistered={handleRegistered}
-          onError={showError}
-          onSubmitStart={clearMessage}
-        />
-      </div>
+      {league.isMember && (
+        <div className="mb-8 max-w-md">
+          <AddPlayerForm
+            leagueId={leagueId}
+            onRegistered={handleRegistered}
+            onError={showError}
+            onSubmitStart={clearMessage}
+          />
+        </div>
+      )}
 
       {settingsOpen && (
         <LeagueSettingsModal
@@ -245,6 +313,24 @@ export default function LeagueDetailPage() {
 
       {selectedPlayer && (
         <PlayerHistoryModal leagueId={leagueId} player={selectedPlayer} onClose={closeHistory} />
+      )}
+
+      {league.isMember && !league.isOwner && (
+        <div className="rounded-lg border border-gray-200 bg-white p-4">
+          <h2 className="mb-1 font-semibold">리그 나가기</h2>
+          <p className="mb-3 text-xs text-gray-500">
+            내 리그 목록에서 사라집니다. 내가 등록한 Riot ID는 리그에 남습니다.
+            {league.visibility === 'PUBLIC' ? ' 공개 리그라 나중에 다시 참가할 수 있습니다.' : ' 다시 들어오려면 초대 코드가 필요합니다.'}
+          </p>
+          <button
+            type="button"
+            onClick={handleLeave}
+            disabled={leaving}
+            className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+          >
+            {leaving ? '나가는 중…' : '리그 나가기'}
+          </button>
+        </div>
       )}
 
       {league.isOwner && (

@@ -12,8 +12,7 @@ import io.github.limjunhee.lpranking.global.exception.BusinessException;
 import io.github.limjunhee.lpranking.global.exception.ErrorCode;
 import io.github.limjunhee.lpranking.league.entity.LeaguePlayer;
 import io.github.limjunhee.lpranking.league.repository.LeaguePlayerRepository;
-import io.github.limjunhee.lpranking.league.repository.LeagueRepository;
-import io.github.limjunhee.lpranking.league.repository.LeagueUserRepository;
+import io.github.limjunhee.lpranking.league.service.LeagueAccessChecker;
 import io.github.limjunhee.lpranking.player.entity.Player;
 import io.github.limjunhee.lpranking.player.entity.RankSnapshot;
 import io.github.limjunhee.lpranking.player.repository.RankSnapshotRepository;
@@ -41,8 +40,7 @@ public class ScoreHistoryService {
     public static final int DEFAULT_DAYS = 30;
     public static final int MAX_DAYS = 90;
 
-    private final LeagueRepository leagueRepository;
-    private final LeagueUserRepository leagueUserRepository;
+    private final LeagueAccessChecker leagueAccessChecker;
     private final LeaguePlayerRepository leaguePlayerRepository;
     private final RankSnapshotRepository rankSnapshotRepository;
     private final Clock clock;
@@ -51,13 +49,8 @@ public class ScoreHistoryService {
      * @param days 1 ~ 90 (범위 검사는 컨트롤러가 한다. 벗어나면 400 INVALID_INPUT)
      */
     public ScoreHistoryResponse getHistory(Long userId, Long leagueId, Long playerId, int days) {
-        // 없는 리그 404 → 멤버 아님 403 → 이 리그에 없는 플레이어 404 (명세 §8.4, §8.5)
-        if (!leagueRepository.existsById(leagueId)) {
-            throw new BusinessException(ErrorCode.LEAGUE_NOT_FOUND);
-        }
-        if (!leagueUserRepository.existsByLeagueIdAndUserId(leagueId, userId)) {
-            throw new BusinessException(ErrorCode.NOT_LEAGUE_MEMBER);
-        }
+        // 없는 리그 404 → 볼 수 없음 403(멤버도 아니고 공개 리그도 아님, T4-5) → 이 리그에 없는 플레이어 404 (명세 §8.4, §8.5)
+        leagueAccessChecker.requireViewable(userId, leagueId);
         // 아예 없는 플레이어 id도 같은 404로 응답해서, 다른 리그의 플레이어 id가 있는지 드러나지 않게 한다
         Player player = leaguePlayerRepository.findByLeagueIdAndPlayerId(leagueId, playerId)
                 .map(LeaguePlayer::getPlayer)
