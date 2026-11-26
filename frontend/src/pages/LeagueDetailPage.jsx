@@ -30,7 +30,7 @@ import { formatDateTime, formatWeekStart, objectParticle } from '../format.js'
  * - 아래: Riot ID 등록 폼
  * - (리그장만) 제목 옆 "리그 설정"(T4-4)과 "리그 삭제". 삭제는 브라우저 확인 창 대신 경고 창(ConfirmModal)으로 묻는다 (사용자 요청)
  * - 공개 리그를 멤버가 아닌 사람이 보면(T4-5): "둘러보는 중" 안내와 "참가하기". 초대 코드·Riot ID 등록은 숨긴다(읽기 전용)
- * - 리그장이 아닌 멤버는 맨 아래 "리그 나가기"(T4-5). 리그장은 나갈 수 없고 리그 삭제만
+ * - 리그장이 아닌 멤버는 제목 줄 오른쪽에 빨간 "리그 나가기"(T4-5) → 경고 창. 리그장은 나갈 수 없고 리그 삭제만 (사용자 요청: 스크롤 없이 보이게)
  * - 결과 안내는 위쪽 한 자리 (성공 초록, 오류 빨강) — T3-5와 같은 방식
  * - 멤버가 아니면(403) 또는 없는 리그면(404) 그 메시지와 "내 리그로" 링크만 보여 준다.
  *   화면 이동(RequireAuth)은 로그인만 보고, 실제 권한은 백엔드가 판단한다 (명세 §9.2)
@@ -52,7 +52,7 @@ export default function LeagueDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [joining, setJoining] = useState(false)
-  const [leaving, setLeaving] = useState(false)
+  const [leaveOpen, setLeaveOpen] = useState(false)
   // 이력 그래프를 보고 있는 플레이어 (랭킹 표의 한 줄). null이면 모달 닫힘
   const [selectedPlayer, setSelectedPlayer] = useState(null)
   // 모달이 Esc 처리를 매번 다시 걸지 않도록 같은 함수를 유지한다
@@ -135,20 +135,11 @@ export default function LeagueDetailPage() {
     }
   }
 
-  // 리그 나가기 (T4-5, 리그장이 아닌 멤버): 내 리그 목록으로 가서 결과를 보여 준다
+  // 리그 나가기 (T4-5, 리그장이 아닌 멤버): 경고 창에서 "나가기"를 누르면 부른다. 실패하면 경고 창 안에 오류
   const handleLeave = async () => {
-    if (!window.confirm(`리그에서 나갈까요?\n${league.name}\n내가 등록한 Riot ID는 리그에 남습니다.`)) {
-      return
-    }
-    clearMessage()
-    setLeaving(true)
-    try {
-      await leaveLeague(leagueId)
-      navigate('/', { state: { flash: `리그에서 나왔습니다: ${league.name}` } })
-    } catch (error) {
-      showError(`나가지 못했습니다: ${getErrorMessage(error)}`)
-      setLeaving(false)
-    }
+    await leaveLeague(leagueId)
+    // 내 리그 목록으로 가서 거기 위쪽 안내에 결과를 보여 준다
+    navigate('/', { state: { flash: `리그에서 나왔습니다: ${league.name}` } })
   }
 
   // 리그 삭제: 경고 창에서 "삭제"를 누르면 부른다. 실패하면 경고 창 안에 오류가 나온다(ConfirmModal)
@@ -243,6 +234,18 @@ export default function LeagueDetailPage() {
               </button>
             </div>
           )}
+          {league.isMember && !league.isOwner && (
+            <button
+              type="button"
+              onClick={() => {
+                clearMessage()
+                setLeaveOpen(true)
+              }}
+              className="ml-auto rounded border border-red-300 px-3 py-1 text-sm whitespace-nowrap text-red-700 hover:bg-red-50"
+            >
+              리그 나가기
+            </button>
+          )}
         </div>
         <p className="mt-1 text-sm text-gray-500">
           멤버 {league.memberCount}명 · 플레이어 {league.players.length}/{MAX_PLAYERS_PER_LEAGUE}명
@@ -319,22 +322,22 @@ export default function LeagueDetailPage() {
         <PlayerHistoryModal leagueId={leagueId} player={selectedPlayer} onClose={closeHistory} />
       )}
 
-      {league.isMember && !league.isOwner && (
-        <div className="rounded-lg border border-gray-200 bg-white p-4">
-          <h2 className="mb-1 font-semibold">리그 나가기</h2>
-          <p className="mb-3 text-xs text-gray-500">
+      {leaveOpen && (
+        <ConfirmModal
+          title="리그에서 나갈까요?"
+          confirmLabel="나가기"
+          confirmingLabel="나가는 중…"
+          onConfirm={handleLeave}
+          onClose={() => setLeaveOpen(false)}
+        >
+          <p className="mb-2 font-semibold break-all">{league.name}</p>
+          <p>
             내 리그 목록에서 사라집니다. 내가 등록한 Riot ID는 리그에 남습니다.
-            {league.visibility === 'PUBLIC' ? ' 공개 리그라 나중에 다시 참가할 수 있습니다.' : ' 다시 들어오려면 초대 코드가 필요합니다.'}
+            {league.visibility === 'PUBLIC'
+              ? ' 공개 리그라 나중에 다시 참가할 수 있습니다.'
+              : ' 다시 들어오려면 초대 코드가 필요합니다.'}
           </p>
-          <button
-            type="button"
-            onClick={handleLeave}
-            disabled={leaving}
-            className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50"
-          >
-            {leaving ? '나가는 중…' : '리그 나가기'}
-          </button>
-        </div>
+        </ConfirmModal>
       )}
 
       {deleteOpen && (
