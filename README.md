@@ -11,7 +11,8 @@
 
 - 회원가입·로그인 (JWT, httpOnly 쿠키)
 - 리그 만들기(1인 최대 5개): 이름, 랭킹 방식(주간 상승량 / 티어), 공개 여부를 고르고, 리그장이 나중에 바꿀 수 있음
-- 8자리 초대 코드로 참가
+- 8자리 초대 코드로 참가, 또는 **리그 찾기**에서 공개 리그를 둘러보고(순위표·그래프 읽기 전용) 바로 참가
+- 리그 나가기 (리그장은 삭제만)
 - Riot ID 등록 (`이름#태그`, 리그당 최대 20명)
 - 10분마다 솔로랭크 자동 수집, 값이 바뀔 때만 기록
 - 주간 랭킹: 월요일 00:00(한국 시간) 기준 점수 상승량 순위 (티어 랭킹 리그는 현재 티어 순서, 상승량도 함께 표시)
@@ -92,8 +93,11 @@ io.github.limjunhee.lpranking
 | GET | `/api/auth/me` | 내 정보 |
 | POST | `/api/leagues` | 리그 만들기 |
 | POST | `/api/leagues/join` | 초대 코드로 참가 |
-| GET | `/api/leagues` · `/api/leagues/{leagueId}` | 내 리그 목록 · 리그 상세 |
+| GET | `/api/leagues` · `/api/leagues/{leagueId}` | 내 리그 목록 · 리그 상세 (공개 리그는 멤버가 아니어도 읽기 전용) |
 | PUT | `/api/leagues/{leagueId}/settings` | 리그 설정 변경: 이름·랭킹 방식·공개 여부 (리그장만) |
+| GET | `/api/leagues/public?q=&page=0` | 리그 찾기: 공개 리그 최신순 20개씩, 이름 검색 |
+| POST | `/api/leagues/{leagueId}/join` | 공개 리그 바로 참가 (초대 코드 없이) |
+| DELETE | `/api/leagues/{leagueId}/members/me` | 리그 나가기 (리그장 제외) |
 | DELETE | `/api/leagues/{leagueId}` | 리그 삭제 (리그장만) |
 | POST | `/api/leagues/{leagueId}/players` | Riot ID 등록 |
 | DELETE | `/api/leagues/{leagueId}/players/{playerId}` | 플레이어 해제 (리그장만) |
@@ -184,7 +188,7 @@ LP만 비교하지 않는 이유는 한 판 이기고 한 판 지면 LP가 같�
 
 ## 테스트
 
-- 백엔드 테스트 229개 (`.\gradlew test`)
+- 백엔드 테스트 247개 (`.\gradlew test`)
 - **실제 Riot API는 호출하지 않습니다.** `MockRestServiceServer`로 응답(200, 404, 429 + `Retry-After`, 500 등)을 흉내 내고, 대기는 가짜 `Sleeper`로 바꿔 테스트가 실제로 기다리지 않게 했습니다.
 - 수집기·PUUID 재조회·닉네임 동기화처럼 Riot을 부르는 기능은 **설정이 켜져 있을 때만 빈이 만들어지게**(`@ConditionalOnProperty`) 해서, 테스트 중에 외부 호출이 일어날 수 없게 했습니다.
 - 서비스·컨트롤러 테스트는 개발 DB와 분리된 MySQL 테스트 DB(`lpranking_test`)에서 돌고, MockMvc에 Spring Security를 그대로 적용해 401·403까지 확인합니다.
