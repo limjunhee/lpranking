@@ -47,6 +47,8 @@ public enum ErrorCode {
     // 차단(T4-11): 차단된 사람에게는 차단 사실을 직접 말하지 않는다 (사용자 결정)
     BANNED_FROM_LEAGUE(HttpStatus.FORBIDDEN, "이 리그에는 참가할 수 없습니다."),
     BAN_NOT_FOUND(HttpStatus.NOT_FOUND, "차단 기록을 찾을 수 없습니다."),
+    // 지난 기록(T4-13): 아직 확정된 주가 없거나, 그 주가 확정되지 않았다
+    WEEKLY_RESULT_NOT_FOUND(HttpStatus.NOT_FOUND, "확정된 지난 기록이 없습니다."),
 
     // 플레이어
     LEAGUE_PLAYER_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "리그에는 최대 20명까지 등록할 수 있습니다."),

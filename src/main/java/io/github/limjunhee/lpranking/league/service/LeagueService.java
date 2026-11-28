@@ -39,6 +39,7 @@ import io.github.limjunhee.lpranking.league.repository.LeaguePlayerCount;
 import io.github.limjunhee.lpranking.league.repository.LeaguePlayerRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueUserRepository;
+import io.github.limjunhee.lpranking.ranking.service.WeeklyResultService;
 import io.github.limjunhee.lpranking.player.entity.Player;
 import io.github.limjunhee.lpranking.user.entity.User;
 import io.github.limjunhee.lpranking.user.repository.UserRepository;
@@ -71,6 +72,7 @@ public class LeagueService {
     private final LeagueAccessChecker leagueAccessChecker;
     private final JoinRequestRepository joinRequestRepository;
     private final LeagueBanService leagueBanService;
+    private final WeeklyResultService weeklyResultService;
     private final int maxOwnedLeagues;
 
     public LeagueService(
@@ -82,6 +84,7 @@ public class LeagueService {
             LeagueAccessChecker leagueAccessChecker,
             JoinRequestRepository joinRequestRepository,
             LeagueBanService leagueBanService,
+            WeeklyResultService weeklyResultService,
             @Value("${lpranking.league.max-owned-leagues}") int maxOwnedLeagues) {
         this.leagueRepository = leagueRepository;
         this.leagueUserRepository = leagueUserRepository;
@@ -91,6 +94,7 @@ public class LeagueService {
         this.leagueAccessChecker = leagueAccessChecker;
         this.joinRequestRepository = joinRequestRepository;
         this.leagueBanService = leagueBanService;
+        this.weeklyResultService = weeklyResultService;
         this.maxOwnedLeagues = maxOwnedLeagues;
     }
 
@@ -426,7 +430,7 @@ public class LeagueService {
     }
 
     /**
-     * 리그 삭제: 리그장만 가능. 차단(T4-11) → 참가 신청(T4-6) → 등록 플레이어 기록(league_players) → 참가 회원 기록(league_users) → 리그 순서로 지운다.
+     * 리그 삭제: 리그장만 가능. 확정된 주 결과(T4-13) → 차단(T4-11) → 참가 신청(T4-6) → 등록 플레이어 기록(league_players) → 참가 회원 기록(league_users) → 리그 순서로 지운다.
      * (외래 키 때문에 리그를 먼저 지우면 실패한다. Player와 랭크 기록은 다른 리그에서 쓸 수 있으므로 남긴다)
      * 리그장이 아니면 멤버든 아니든 403(NOT_LEAGUE_OWNER).
      */
@@ -437,6 +441,7 @@ public class LeagueService {
             throw new BusinessException(ErrorCode.NOT_LEAGUE_OWNER);
         }
 
+        weeklyResultService.deleteAllForLeague(leagueId);
         leagueBanService.deleteAllForLeague(leagueId);
         joinRequestRepository.deleteAllByLeagueId(leagueId);
         leaguePlayerRepository.deleteAllByLeagueId(leagueId);

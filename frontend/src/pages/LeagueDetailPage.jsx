@@ -24,6 +24,7 @@ import MemberCard from '../components/MemberCard.jsx'
 import PlayerHistoryModal from '../components/PlayerHistoryModal.jsx'
 import RankingTable from '../components/RankingTable.jsx'
 import SuccessAlert from '../components/SuccessAlert.jsx'
+import WeeklyResultView from '../components/WeeklyResultView.jsx'
 import { MAX_PLAYERS_PER_LEAGUE, rankingModeLabel } from '../constants.js'
 import { formatDateTime, formatWeekStart, objectParticle } from '../format.js'
 
@@ -42,6 +43,7 @@ import { formatDateTime, formatWeekStart, objectParticle } from '../format.js'
  * - 멤버가 아니면(403) 또는 없는 리그면(404) 그 메시지와 "내 리그로" 링크만 보여 준다.
  *   화면 이동(RequireAuth)은 로그인만 보고, 실제 권한은 백엔드가 판단한다 (명세 §9.2)
  * - 랭킹 표의 줄을 누르면 그 플레이어의 점수 이력 그래프 모달(T3-7)
+ * - 순위표 위 [이번 주] [지난 기록] 탭(T4-13). 지난 기록은 확정된 주 결과를 ◀ ▶로 넘겨 본다(WeeklyResultView)
  * - 자동 새로고침은 하지 않는다. 화면을 열 때와 등록·삭제 직후에만 불러온다 (수집이 5분마다라 이득이 작음)
  */
 export default function LeagueDetailPage() {
@@ -65,6 +67,8 @@ export default function LeagueDetailPage() {
   const [regenerateOpen, setRegenerateOpen] = useState(false)
   // 이력 그래프를 보고 있는 플레이어 (랭킹 표의 한 줄). null이면 모달 닫힘
   const [selectedPlayer, setSelectedPlayer] = useState(null)
+  // 순위표 탭 (T4-13): 'current' 이번 주 | 'past' 지난 기록
+  const [rankingView, setRankingView] = useState('current')
   // 모달이 Esc 처리를 매번 다시 걸지 않도록 같은 함수를 유지한다
   const closeHistory = useCallback(() => setSelectedPlayer(null), [])
 
@@ -365,21 +369,48 @@ export default function LeagueDetailPage() {
         </div>
       )}
 
-      <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="font-semibold">{rankingModeLabel(ranking.rankingMode)}</h2>
-        <span className="text-xs text-gray-500">이번 주: {formatWeekStart(ranking.weekStart)}부터</span>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">
+          {rankingView === 'current' ? rankingModeLabel(ranking.rankingMode) : '지난 기록'}
+        </h2>
+        <div role="tablist" aria-label="순위표" className="inline-flex rounded-md border border-gray-300 bg-white p-0.5 text-xs">
+          {[
+            ['current', '이번 주'],
+            ['past', '지난 기록'],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={rankingView === value}
+              onClick={() => setRankingView(value)}
+              className={`rounded px-3 py-1 whitespace-nowrap ${
+                rankingView === value ? 'bg-gray-800 font-medium text-white' : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="mb-8">
-        <RankingTable
-          rankings={ranking.rankings}
-          isOwner={league.isOwner}
-          onRemove={(entry) => {
-            clearMessage()
-            setRemoveTarget(entry)
-          }}
-          onSelect={setSelectedPlayer}
-        />
-      </div>
+      {rankingView === 'current' ? (
+        <div className="mb-8">
+          <p className="mb-2 text-right text-xs text-gray-500">이번 주: {formatWeekStart(ranking.weekStart)}부터</p>
+          <RankingTable
+            rankings={ranking.rankings}
+            isOwner={league.isOwner}
+            onRemove={(entry) => {
+              clearMessage()
+              setRemoveTarget(entry)
+            }}
+            onSelect={setSelectedPlayer}
+          />
+        </div>
+      ) : (
+        <div className="mb-8">
+          <WeeklyResultView leagueId={leagueId} />
+        </div>
+      )}
 
       {league.isMember && (
         <div className="mb-8 grid items-start gap-4 md:grid-cols-2">

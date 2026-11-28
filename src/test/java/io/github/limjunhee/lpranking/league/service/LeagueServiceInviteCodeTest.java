@@ -17,6 +17,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import io.github.limjunhee.lpranking.ranking.service.WeeklyResultService;
+
 import io.github.limjunhee.lpranking.global.exception.BusinessException;
 import io.github.limjunhee.lpranking.global.exception.ErrorCode;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
@@ -49,6 +51,8 @@ class LeagueServiceInviteCodeTest {
     @Mock
     private LeagueBanService leagueBanService;
     @Mock
+    private WeeklyResultService weeklyResultService;
+    @Mock
     private LeaguePlayerRepository leaguePlayerRepository;
     @Mock
     private UserRepository userRepository;
@@ -60,7 +64,7 @@ class LeagueServiceInviteCodeTest {
     @BeforeEach
     void setUp() {
         leagueService = new LeagueService(leagueRepository, leagueUserRepository, leaguePlayerRepository, userRepository, inviteCodeGenerator,
-                new LeagueAccessChecker(leagueRepository, leagueUserRepository), joinRequestRepository, leagueBanService, 5);
+                new LeagueAccessChecker(leagueRepository, leagueUserRepository), joinRequestRepository, leagueBanService, weeklyResultService, 5);
         given(userRepository.findById(USER_ID)).willReturn(Optional.of(User.create("owner@example.com", "hashed", "리그장")));
         given(leagueRepository.countByOwnerId(USER_ID)).willReturn(0L);
     }

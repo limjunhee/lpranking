@@ -22,12 +22,21 @@ function deltaClass(delta) {
  * - Riot ID 아래에 등록한 회원의 닉네임을 작은 회색 글씨로 "추가: 닉네임" (T4-3)
  * - 줄을 누르면 onSelect(entry)로 이력 그래프 모달을 연다(T3-7). 키보드는 Riot ID 버튼(Tab → Enter).
  *   배치 전 줄도 열 수 있다(지난 기록이 있으면 보여 줌). 삭제 버튼을 누를 때는 열리지 않게 막는다
+ * - 지난 기록(T4-13)에도 같은 표를 쓴다: deltaLabel("그 주"), emptyMessage를 바꾸고, onSelect를 안 주면 줄을 누를 수 없다
+ *   (그 사이 리그에서 지워진 플레이어는 그래프를 볼 수 없으므로)
  */
-export default function RankingTable({ rankings, isOwner, onRemove, onSelect }) {
+export default function RankingTable({
+  rankings,
+  isOwner,
+  onRemove,
+  onSelect,
+  deltaLabel = '이번 주',
+  emptyMessage = '아직 등록된 플레이어가 없습니다. 아래에서 Riot ID를 등록해 보세요.',
+}) {
   if (rankings.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
-        아직 등록된 플레이어가 없습니다. 아래에서 Riot ID를 등록해 보세요.
+        {emptyMessage}
       </p>
     )
   }
@@ -40,28 +49,36 @@ export default function RankingTable({ rankings, isOwner, onRemove, onSelect }) 
             <th scope="col" className="px-2 py-2 sm:px-3 text-center">순위</th>
             <th scope="col" className="px-2 py-2 sm:px-3">Riot ID</th>
             <th scope="col" className="px-2 py-2 sm:px-3">티어</th>
-            <th scope="col" className="px-2 py-2 sm:px-3 text-right">이번 주</th>
+            <th scope="col" className="px-2 py-2 sm:px-3 text-right">{deltaLabel}</th>
             {isOwner && <th scope="col" className="px-2 py-2 sm:px-3"><span className="sr-only">삭제</span></th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-100">
           {rankings.map((entry) => (
-            <tr key={entry.playerId} onClick={() => onSelect(entry)} className="cursor-pointer hover:bg-blue-50">
+            <tr
+              key={entry.playerId}
+              onClick={onSelect ? () => onSelect(entry) : undefined}
+              className={onSelect ? 'cursor-pointer hover:bg-blue-50' : ''}
+            >
               <td className="px-2 py-2 sm:px-3 text-center font-semibold">{entry.rank ?? '-'}</td>
               <td className="px-2 py-2 sm:px-3 break-words">
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    // 줄의 onClick과 두 번 열리지 않게
-                    event.stopPropagation()
-                    onSelect(entry)
-                  }}
-                  className="text-left hover:underline"
-                >
-                  {entry.riotId}
-                  {/* 화면 낭독기용: "Hide on bush#KR1 점수 그래프 보기"로 읽힌다 */}
-                  <span className="sr-only"> 점수 그래프 보기</span>
-                </button>
+                {onSelect ? (
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      // 줄의 onClick과 두 번 열리지 않게
+                      event.stopPropagation()
+                      onSelect(entry)
+                    }}
+                    className="text-left hover:underline"
+                  >
+                    {entry.riotId}
+                    {/* 화면 낭독기용: "Hide on bush#KR1 점수 그래프 보기"로 읽힌다 */}
+                    <span className="sr-only"> 점수 그래프 보기</span>
+                  </button>
+                ) : (
+                  <span>{entry.riotId}</span>
+                )}
                 {/* 이 플레이어를 이 리그에 등록한 회원 (T4-3). 칸을 늘리지 않으려고 Riot ID 아래 작은 글씨로 */}
                 {entry.addedByNickname && (
                   // break-keep: 좁은 화면에서 닉네임이 글자 중간("리그장친/구")에서 끊기지 않게 단어 단위로만 줄바꿈

@@ -1,5 +1,8 @@
 package io.github.limjunhee.lpranking.ranking.controller;
 
+import java.time.LocalDate;
+
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -8,8 +11,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.github.limjunhee.lpranking.ranking.dto.RankingResponse;
 import io.github.limjunhee.lpranking.ranking.dto.ScoreHistoryResponse;
+import io.github.limjunhee.lpranking.ranking.dto.WeeklyResultResponse;
 import io.github.limjunhee.lpranking.ranking.service.RankingService;
 import io.github.limjunhee.lpranking.ranking.service.ScoreHistoryService;
+import io.github.limjunhee.lpranking.ranking.service.WeeklyResultService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
@@ -19,13 +24,14 @@ import lombok.RequiredArgsConstructor;
 /**
  * 랭킹 API (명세 §8.4): 주간 랭킹(T3-1), 점수 이력(T3-2). 로그인이 필요하고, 권한은 서비스가 확인한다.
  */
-@Tag(name = "랭킹", description = "리그 주간 랭킹, 플레이어 점수 이력")
+@Tag(name = "랭킹", description = "리그 주간 랭킹, 플레이어 점수 이력, 지난 기록(T4-13)")
 @RestController
 @RequiredArgsConstructor
 public class RankingController {
 
     private final RankingService rankingService;
     private final ScoreHistoryService scoreHistoryService;
+    private final WeeklyResultService weeklyResultService;
 
     @Operation(summary = "주간 랭킹",
             description = "이번 주 월요일 00:00(한국 시간) 이후 점수 상승량 순위. 리그 멤버만 볼 수 있다. "
@@ -50,5 +56,17 @@ public class RankingController {
             @RequestParam(defaultValue = "" + ScoreHistoryService.DEFAULT_DAYS)
             @Min(1) @Max(ScoreHistoryService.MAX_DAYS) int days) {
         return scoreHistoryService.getHistory(userId, leagueId, playerId, days);
+    }
+
+    /** weekStart는 yyyy-MM-dd. 형식이 틀리면 400(INVALID_INPUT). 월요일이 아니면 그 날짜가 든 주로 본다 */
+    @Operation(summary = "지난 기록 (확정된 주 결과)",
+            description = "T4-13. weekStart(yyyy-MM-dd)가 없으면 가장 최근 확정된 주. 이번 주 랭킹과 같은 사람이 볼 수 있다. "
+                    + "확정된 주가 없으면 404 WEEKLY_RESULT_NOT_FOUND. 앞·뒤 확정된 주 날짜를 함께 준다.")
+    @GetMapping("/api/leagues/{leagueId}/weekly-results")
+    public WeeklyResultResponse getWeeklyResult(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long leagueId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate weekStart) {
+        return weeklyResultService.getResult(userId, leagueId, weekStart);
     }
 }

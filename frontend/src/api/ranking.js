@@ -20,3 +20,15 @@ export async function fetchHistory(leagueId, playerId, days) {
   const { data } = await client.get(`/leagues/${leagueId}/players/${playerId}/history`, { params: { days } })
   return data
 }
+
+/**
+ * 지난 기록: 확정된 한 주의 순위표 (T4-13). weekStart("2026-11-16")가 없으면 가장 최근 확정된 주.
+ * 응답: { weekStart, weekEnd, rankingMode, finalizedAt, rankings: [...이번 주 랭킹과 같은 모양], previousWeekStart, nextWeekStart }
+ * 확정된 주가 아직 없으면 404 WEEKLY_RESULT_NOT_FOUND
+ */
+export async function fetchWeeklyResult(leagueId, weekStart) {
+  const { data } = await client.get(`/leagues/${leagueId}/weekly-results`, {
+    params: weekStart ? { weekStart } : undefined,
+  })
+  return data
+}

@@ -26,6 +26,7 @@ import io.github.limjunhee.lpranking.global.exception.ErrorCode;
 import io.github.limjunhee.lpranking.global.security.CookieUtil;
 import io.github.limjunhee.lpranking.global.security.JwtProvider;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
+import io.github.limjunhee.lpranking.league.entity.RankingMode;
 import io.github.limjunhee.lpranking.league.entity.LeaguePlayer;
 import io.github.limjunhee.lpranking.league.repository.LeaguePlayerRepository;
 import io.github.limjunhee.lpranking.league.repository.LeagueRepository;
@@ -36,12 +37,18 @@ import io.github.limjunhee.lpranking.player.entity.RankSnapshot;
 import io.github.limjunhee.lpranking.player.entity.Tier;
 import io.github.limjunhee.lpranking.player.repository.PlayerRepository;
 import io.github.limjunhee.lpranking.player.repository.RankSnapshotRepository;
+import io.github.limjunhee.lpranking.ranking.dto.RankingEntryResponse;
+import io.github.limjunhee.lpranking.ranking.dto.RankingStatus;
+import io.github.limjunhee.lpranking.ranking.entity.WeeklyResult;
+import io.github.limjunhee.lpranking.ranking.entity.WeeklyResultEntry;
+import io.github.limjunhee.lpranking.ranking.repository.WeeklyResultEntryRepository;
+import io.github.limjunhee.lpranking.ranking.repository.WeeklyResultRepository;
 import io.github.limjunhee.lpranking.user.entity.User;
 import io.github.limjunhee.lpranking.user.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
 
 /**
- * 주간 랭킹(T3-1)·점수 이력(T3-2) API 테스트 (명세 §8.4). 실제 보안 필터 체인을 그대로 거치고, 응답 JSON 모양을 확인한다.
+ * 주간 랭킹(T3-1)·점수 이력(T3-2)·지난 기록(T4-13) API 테스트 (명세 §8.4). 실제 보안 필터 체인을 그대로 거치고, 응답 JSON 모양을 확인한다.
  * 계산 규칙은 RankingServiceTest·ScoreHistoryServiceTest에서 자세히 확인한다. "지금"은 2026-11-25(수) 14:00으로 고정한다.
  */
 @SpringBootTest
@@ -66,6 +73,10 @@ class RankingControllerTest {
     private PlayerRepository playerRepository;
     @Autowired
     private RankSnapshotRepository rankSnapshotRepository;
+    @Autowired
+    private WeeklyResultRepository weeklyResultRepository;
+    @Autowired
+    private WeeklyResultEntryRepository weeklyResultEntryRepository;
 
     @MockitoBean
     private Clock clock;
@@ -229,5 +240,40 @@ class RankingControllerTest {
         mockMvc.perform(get("/api/leagues/{leagueId}/ranking", leagueId + 999).cookie(ownerCookie))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(ErrorCode.LEAGUE_NOT_FOUND.name()));
+    }
+
+    @Test
+    @DisplayName("지난 기록 (T4-13): 확정된 주가 없으면 404, 있으면 200(주 시작~일요일, 순위표), 날짜 형식이 틀리면 400, 멤버가 아니면 403, 로그인 안 하면 401")
+    void weeklyResult() throws Exception {
+        mockMvc.perform(get("/api/leagues/{id}/weekly-results", leagueId).cookie(ownerCookie))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(ErrorCode.WEEKLY_RESULT_NOT_FOUND.name()));
+
+        Player faker = addPlayer("Hide on bush");
+        WeeklyResult result = weeklyResultRepository.save(WeeklyResult.of(
+                leagueRepository.findById(leagueId).orElseThrow(), LocalDateTime.of(2026, 11, 16, 0, 0), RankingMode.WEEKLY_GAIN));
+        weeklyResultEntryRepository.save(WeeklyResultEntry.of(result, 1, faker, new RankingEntryResponse(
+                1, faker.getId(), "Hide on bush#KR1", "리그장", RankingStatus.RANKED, "골드 1 50LP",
+                Tier.GOLD, Division.I, 50, 1550, 30)));
+
+        mockMvc.perform(get("/api/leagues/{id}/weekly-results", leagueId).cookie(ownerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weekStart").value("2026-11-16"))
+                .andExpect(jsonPath("$.weekEnd").value("2026-11-22"))
+                .andExpect(jsonPath("$.rankingMode").value("WEEKLY_GAIN"))
+                .andExpect(jsonPath("$.previousWeekStart").doesNotExist())
+                .andExpect(jsonPath("$.rankings[0].rank").value(1))
+                .andExpect(jsonPath("$.rankings[0].riotId").value("Hide on bush#KR1"))
+                .andExpect(jsonPath("$.rankings[0].tierDisplay").value("골드 1 50LP"))
+                .andExpect(jsonPath("$.rankings[0].weeklyDelta").value(30));
+        mockMvc.perform(get("/api/leagues/{id}/weekly-results", leagueId).param("weekStart", "2026-11-18").cookie(ownerCookie))
+                .andExpect(jsonPath("$.weekStart").value("2026-11-16"));
+        mockMvc.perform(get("/api/leagues/{id}/weekly-results", leagueId).param("weekStart", "11월").cookie(ownerCookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.name()));
+        mockMvc.perform(get("/api/leagues/{id}/weekly-results", leagueId).cookie(outsiderCookie))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/leagues/{id}/weekly-results", leagueId))
+                .andExpect(status().isUnauthorized());
     }
 }

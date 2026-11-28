@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import io.github.limjunhee.lpranking.ranking.service.WeeklyResultService;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import io.github.limjunhee.lpranking.global.exception.BusinessException;
@@ -48,6 +50,8 @@ class LeagueServiceJoinRaceTest {
     @Mock
     private LeagueBanService leagueBanService;
     @Mock
+    private WeeklyResultService weeklyResultService;
+    @Mock
     private LeaguePlayerRepository leaguePlayerRepository;
     @Mock
     private UserRepository userRepository;
@@ -59,7 +63,7 @@ class LeagueServiceJoinRaceTest {
     void uniqueViolationBecomesAlreadyJoined() {
         LeagueService leagueService =
                 new LeagueService(leagueRepository, leagueUserRepository, leaguePlayerRepository, userRepository, inviteCodeGenerator,
-                new LeagueAccessChecker(leagueRepository, leagueUserRepository), joinRequestRepository, leagueBanService, 5);
+                new LeagueAccessChecker(leagueRepository, leagueUserRepository), joinRequestRepository, leagueBanService, weeklyResultService, 5);
         User owner = User.create("owner@example.com", "hashed", "리그장");
         given(userRepository.findById(USER_ID)).willReturn(Optional.of(User.create("member@example.com", "hashed", "멤버")));
         given(leagueRepository.findByInviteCode(INVITE_CODE)).willReturn(Optional.of(League.create("우리 리그", INVITE_CODE, owner)));

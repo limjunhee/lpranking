@@ -67,17 +67,41 @@ public class RankingService {
         LocalDateTime weekStart = weekStart(LocalDateTime.now(clock));
         // 등록한 회원(addedBy)까지 한 번에 읽는다 (T4-3, 줄마다 닉네임을 보여 주므로 N+1 방지)
         List<LeaguePlayer> leaguePlayers = leaguePlayerRepository.findAllWithPlayerAndAddedByByLeagueId(leagueId);
+        if (leaguePlayers.isEmpty()) {
+            return new RankingResponse(mode, weekStart, null, List.of());
+        }
+        List<Player> players = leaguePlayers.stream().map(LeaguePlayer::getPlayer).toList();
+        return new RankingResponse(mode, weekStart, latestFetchedAt(players), rank(mode, leaguePlayers, weekStart, null));
+    }
+
+    /**
+     * 지난 주 순위표 (T4-13 주 결과 확정용): [weekStart, weekEnd) 구간을 이번 주 랭킹과 같은 규칙으로 계산한다.
+     * - 마지막 점수 = weekEnd 이전의 마지막 기록, 기준 점수 = weekStart 이전의 마지막 기록(없으면 그 주의 첫 기록)
+     * - weekEnd 이전에 기록이 하나도 없으면 "배치 전"(UNRANKED). 지금의 "솔로랭크 없음" 표시는 지난 주에 쓰지 않는다
+     * - 어떤 플레이어를 넣을지는 부르는 쪽이 정한다(그 주가 끝나기 전에 등록된 플레이어). Riot은 부르지 않는다
+     */
+    public List<RankingEntryResponse> rankWeek(RankingMode mode, List<LeaguePlayer> leaguePlayers,
+            LocalDateTime weekStart, LocalDateTime weekEnd) {
+        if (leaguePlayers.isEmpty()) {
+            return List.of();
+        }
+        return rank(mode, leaguePlayers, weekStart, Objects.requireNonNull(weekEnd));
+    }
+
+    /** weekEnd가 null이면 "지금"(이번 주 랭킹), 아니면 그 시각 직전까지의 기록으로 계산한다 */
+    private List<RankingEntryResponse> rank(RankingMode mode, List<LeaguePlayer> leaguePlayers,
+            LocalDateTime weekStart, LocalDateTime weekEnd) {
+        boolean now = weekEnd == null;
         List<Player> players = leaguePlayers.stream()
                 .map(LeaguePlayer::getPlayer)
                 .toList();
         Map<Long, String> addedByNickname = leaguePlayers.stream()
                 .collect(Collectors.toMap(lp -> lp.getPlayer().getId(), lp -> lp.getAddedBy().getNickname()));
-        if (players.isEmpty()) {
-            return new RankingResponse(mode, weekStart, null, List.of());
-        }
 
         List<Long> playerIds = players.stream().map(Player::getId).toList();
-        Map<Long, RankSnapshot> latest = byPlayerId(rankSnapshotRepository.findLatestByPlayerIds(playerIds), LATER_SAVED);
+        Map<Long, RankSnapshot> latest = byPlayerId(now
+                ? rankSnapshotRepository.findLatestByPlayerIds(playerIds)
+                : rankSnapshotRepository.findLastBeforeByPlayerIds(playerIds, weekEnd), LATER_SAVED);
         Map<Long, RankSnapshot> lastBefore = byPlayerId(
                 rankSnapshotRepository.findLastBeforeByPlayerIds(playerIds, weekStart), LATER_SAVED);
 
@@ -93,8 +117,9 @@ public class RankingService {
         List<Row> unranked = new ArrayList<>();
         for (Player player : players) {
             RankSnapshot current = latest.get(player.getId());
-            if (current == null || player.isCurrentlyUnranked()) {
-                unranked.add(new Row(player, addedByNickname.get(player.getId()), null, null, unrankedStatus(player, current)));
+            if (current == null || (now && player.isCurrentlyUnranked())) {
+                RankingStatus status = now ? unrankedStatus(player, current) : RankingStatus.UNRANKED;
+                unranked.add(new Row(player, addedByNickname.get(player.getId()), null, null, status));
                 continue;
             }
             RankSnapshot baseline = lastBefore.containsKey(player.getId())
@@ -112,8 +137,7 @@ public class RankingService {
             rankings.add(toRankedEntry(i + 1, ranked.get(i)));
         }
         unranked.forEach(row -> rankings.add(toUnrankedEntry(row)));
-
-        return new RankingResponse(mode, weekStart, latestFetchedAt(players), rankings);
+        return rankings;
     }
 
     /**
@@ -134,7 +158,7 @@ public class RankingService {
     }
 
     /** 주 시작: 이번 주 월요일 00:00 (명세 §7.2). 월요일 00:00 정각이면 그 시각이 주 시작이다 */
-    static LocalDateTime weekStart(LocalDateTime now) {
+    public static LocalDateTime weekStart(LocalDateTime now) {
         return now.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay();
     }
 
