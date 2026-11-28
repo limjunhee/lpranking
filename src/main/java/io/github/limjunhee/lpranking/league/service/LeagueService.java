@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import io.github.limjunhee.lpranking.global.exception.BusinessException;
 import io.github.limjunhee.lpranking.global.exception.ErrorCode;
+import io.github.limjunhee.lpranking.league.dto.InviteCodeResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueDetailResponse;
@@ -219,6 +220,21 @@ public class LeagueService {
             leagueBanService.ban(league, membership.getUser());
             removePendingRequest(leagueId, targetUserId);
         }
+    }
+
+    /**
+     * 초대 코드 새로 만들기 (T4-12): 리그장이 코드를 바꿔 예전 코드로는 들어올 수 없게 한다(예전 코드는 그냥 "없는 코드" 404).
+     * 새 코드는 리그 생성과 같은 방법(createUniqueInviteCode)으로 만든다. 지금 코드도 DB에 있으므로 같은 값은 다시 나오지 않는다.
+     * 이미 들어온 멤버·대기 중인 참가 신청·차단은 그대로. 없는 리그 404, 리그장이 아니면 403(NOT_LEAGUE_OWNER).
+     */
+    @Transactional
+    public InviteCodeResponse regenerateInviteCode(Long userId, Long leagueId) {
+        League league = findLeague(leagueId);
+        if (!league.isOwnedBy(userId)) {
+            throw new BusinessException(ErrorCode.NOT_LEAGUE_OWNER);
+        }
+        league.changeInviteCode(createUniqueInviteCode());
+        return new InviteCodeResponse(league.getInviteCode());
     }
 
     /**

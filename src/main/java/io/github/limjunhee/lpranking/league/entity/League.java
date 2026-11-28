@@ -120,6 +120,11 @@ public class League extends BaseTimeEntity {
         return owner.getId().equals(userId);
     }
 
+    /** 초대 코드 새로 만들기 (T4-12). 겹치지 않는 코드인지는 서비스가 먼저 확인한다. 예전 코드는 기록하지 않는다 */
+    public void changeInviteCode(String newInviteCode) {
+        this.inviteCode = newInviteCode;
+    }
+
     /** 리그장 넘기기 (T4-9). 받는 사람이 멤버인지, 리그 수 제한은 서비스가 먼저 확인한다 */
     public void transferOwnership(User newOwner) {
         this.owner = newOwner;

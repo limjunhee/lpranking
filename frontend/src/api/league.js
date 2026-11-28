@@ -62,6 +62,12 @@ export async function leaveLeague(leagueId) {
   await client.delete(`/leagues/${leagueId}/members/me`)
 }
 
+/** 초대 코드 새로 만들기 (T4-12, 리그장만). 응답: { inviteCode } 예전 코드는 바로 쓸 수 없게 된다 */
+export async function regenerateInviteCode(leagueId) {
+  const { data } = await client.post(`/leagues/${leagueId}/invite-code`)
+  return data
+}
+
 /** 리그장 넘기기 (T4-9, 리그장만). 받는 사람은 이 리그의 멤버여야 한다. 나는 일반 멤버로 남는다 */
 export async function transferOwnership(leagueId, userId) {
   await client.put(`/leagues/${leagueId}/owner`, { userId })

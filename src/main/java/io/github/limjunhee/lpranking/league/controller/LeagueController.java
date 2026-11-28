@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.limjunhee.lpranking.league.dto.InviteCodeResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueCreateResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueDetailResponse;
@@ -94,6 +95,14 @@ public class LeagueController {
     public ResponseEntity<Void> leaveLeague(@AuthenticationPrincipal Long userId, @PathVariable Long leagueId) {
         leagueService.leaveLeague(userId, leagueId);
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "초대 코드 새로 만들기",
+            description = "리그장만. 예전 코드는 바로 쓸 수 없게 된다(입력하면 404 INVALID_INVITE_CODE). 이미 들어온 멤버는 그대로")
+    @PostMapping("/{leagueId}/invite-code")
+    public ResponseEntity<InviteCodeResponse> regenerateInviteCode(@AuthenticationPrincipal Long userId,
+                                                                   @PathVariable Long leagueId) {
+        return ResponseEntity.ok(leagueService.regenerateInviteCode(userId, leagueId));
     }
 
     @Operation(summary = "리그장 넘기기",

@@ -30,7 +30,7 @@ import io.github.limjunhee.lpranking.user.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
 
 /**
- * 멤버 차단 API (T4-11): 내보내기의 ban=true, 차단 목록, 차단 해제. 실제 보안 필터를 거친다.
+ * 멤버 차단 API (T4-11): 내보내기의 ban=true, 차단 목록, 차단 해제. 초대 코드 새로 만들기 API (T4-12). 실제 보안 필터를 거친다.
  */
 @SpringBootTest
 @Transactional
@@ -98,6 +98,19 @@ class LeagueBanControllerTest {
                 .andExpect(jsonPath("$.code").value("BAN_NOT_FOUND"));
         mockMvc.perform(post("/api/leagues/{id}/join", leagueId).cookie(memberCookie))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("POST /api/leagues/{id}/invite-code (T4-12): 리그장 200 새 코드, 멤버 403, 로그인 안 하면 401")
+    void regenerateInviteCode() throws Exception {
+        mockMvc.perform(post("/api/leagues/{id}/invite-code", leagueId))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/leagues/{id}/invite-code", leagueId).cookie(memberCookie))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("NOT_LEAGUE_OWNER"));
+        mockMvc.perform(post("/api/leagues/{id}/invite-code", leagueId).cookie(ownerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.inviteCode").isString());
     }
 
     @Test

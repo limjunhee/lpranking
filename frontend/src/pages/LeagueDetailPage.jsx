@@ -8,6 +8,7 @@ import {
   fetchLeague,
   joinPublicLeague,
   leaveLeague,
+  regenerateInviteCode,
   removePlayer,
   requestJoin,
   updateLeagueSettings,
@@ -31,7 +32,7 @@ import { formatDateTime, formatWeekStart, objectParticle } from '../format.js'
  * - 위: 리그 이름, 멤버·플레이어 수, 초대 코드(복사), 마지막 갱신 시각
  * - 가운데: 랭킹 표. 표 제목은 리그의 랭킹 방식(T4-4) 이름 "주간 상승량 랭킹"(상승량순) 또는 "티어 랭킹"(현재 점수순)
  * - 아래: Riot ID 등록 폼
- * - (리그장만) 제목 옆 "리그 설정"(T4-4)과 "리그 삭제". 삭제는 브라우저 확인 창 대신 경고 창(ConfirmModal)으로 묻는다 (사용자 요청)
+ * - (리그장만) 초대 코드 옆 "새로 만들기"(T4-12, 흰 버튼 확인 창 [아니오] [예]). 제목 옆 "리그 설정"(T4-4)과 "리그 삭제". 삭제는 브라우저 확인 창 대신 경고 창(ConfirmModal)으로 묻는다 (사용자 요청)
  * - 공개 리그를 멤버가 아닌 사람이 보면(T4-5): "둘러보는 중" 안내와 "참가하기". 초대 코드·Riot ID 등록은 숨긴다(읽기 전용)
  * - 승인 후 참가 공개 리그(T4-6)를 둘러보면 "참가 신청" / 신청해 두었으면 "신청 취소"
  * - 멤버에게는 Riot ID 등록 카드 옆(좁은 화면은 아래)에 멤버 카드(멤버 목록, 리그장에게는 참가 신청 승인·거절(T4-6)·멤버 내보내기(T4-7)·리그장 넘기기(T4-9))
@@ -60,6 +61,8 @@ export default function LeagueDetailPage() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [joining, setJoining] = useState(false)
   const [leaveOpen, setLeaveOpen] = useState(false)
+  // 초대 코드 새로 만들기 확인 창 (T4-12, 리그장만)
+  const [regenerateOpen, setRegenerateOpen] = useState(false)
   // 이력 그래프를 보고 있는 플레이어 (랭킹 표의 한 줄). null이면 모달 닫힘
   const [selectedPlayer, setSelectedPlayer] = useState(null)
   // 모달이 Esc 처리를 매번 다시 걸지 않도록 같은 함수를 유지한다
@@ -187,6 +190,14 @@ export default function LeagueDetailPage() {
     navigate('/', { state: { flash: `리그에서 나왔습니다: ${league.name}` } })
   }
 
+  // 초대 코드 새로 만들기 (T4-12): 확인 창에서 "예"를 누르면 부른다. 실패하면 창 안에 오류가 나온다(ConfirmModal)
+  const handleRegenerate = async () => {
+    await regenerateInviteCode(leagueId)
+    setRegenerateOpen(false)
+    showSuccess('초대 코드를 새로 만들었습니다.')
+    await load()
+  }
+
   // 리그 삭제: 경고 창에서 "삭제"를 누르면 부른다. 실패하면 경고 창 안에 오류가 나온다(ConfirmModal)
   const handleDeleteLeague = async () => {
     await deleteLeague(leagueId)
@@ -300,6 +311,7 @@ export default function LeagueDetailPage() {
             <InviteCodeBox
               code={league.inviteCode}
               onCopyFailed={() => showError('복사하지 못했습니다. 코드를 직접 선택해 복사해 주세요.')}
+              onRegenerate={league.isOwner ? () => setRegenerateOpen(true) : undefined}
             />
           )}
           <span className="text-sm text-gray-500">
@@ -438,6 +450,20 @@ export default function LeagueDetailPage() {
         >
           <p className="mb-2 font-semibold break-all">{removeTarget.riotId}</p>
           <p>이 리그의 순위표에서 빠집니다. 랭크 기록은 지워지지 않고, 다시 등록할 수 있습니다.</p>
+        </ConfirmModal>
+      )}
+
+      {regenerateOpen && (
+        <ConfirmModal
+          title="초대 코드를 새로 만들까요?"
+          confirmLabel="예"
+          confirmingLabel="만드는 중…"
+          cancelLabel="아니오"
+          tone="neutral"
+          onConfirm={handleRegenerate}
+          onClose={() => setRegenerateOpen(false)}
+        >
+          <p>현재 코드는 비활성화하고, 새로운 코드를 생성합니다.</p>
         </ConfirmModal>
       )}
 
