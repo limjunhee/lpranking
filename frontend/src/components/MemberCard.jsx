@@ -295,8 +295,7 @@ export default function MemberCard({
         >
           <p className="mb-2 font-semibold break-all">{transferTarget.nickname}</p>
           <p>
-            넘기면 나는 일반 멤버가 됩니다. 리그 설정·삭제, 멤버 내보내기, 플레이어 삭제, 참가 신청 승인은 새 리그장이
-            하게 됩니다. 되돌리려면 새 리그장이 다시 넘겨 줘야 합니다.
+            리그장 권한을 넘기면 리그 설정·삭제, 멤버 내보내기, 플레이어 삭제, 참가 신청 승인을 더 이상 할 수 없습니다.
           </p>
         </ConfirmModal>
       )}
