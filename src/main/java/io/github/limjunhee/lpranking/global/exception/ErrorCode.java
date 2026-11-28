@@ -43,7 +43,7 @@ public enum ErrorCode {
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "이 리그의 멤버가 아닙니다."),
     // 리그장 넘기기(T4-9)
     ALREADY_OWNER(HttpStatus.BAD_REQUEST, "이미 리그장입니다. 다른 멤버를 골라 주세요."),
-    TRANSFER_TARGET_LEAGUE_LIMIT(HttpStatus.BAD_REQUEST, "받는 사람이 이미 리그를 5개 가지고 있습니다."),
+    TRANSFER_TARGET_LEAGUE_LIMIT(HttpStatus.BAD_REQUEST, "받는 유저가 이미 리그를 5개 가지고 있습니다."),
     // 차단(T4-11): 차단된 사람에게는 차단 사실을 직접 말하지 않는다 (사용자 결정)
     BANNED_FROM_LEAGUE(HttpStatus.FORBIDDEN, "이 리그에는 참가할 수 없습니다."),
     BAN_NOT_FOUND(HttpStatus.NOT_FOUND, "차단 기록을 찾을 수 없습니다."),

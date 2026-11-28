@@ -20,7 +20,7 @@ export const RANKING_MODES = [
 
 /** 공개 여부 (T4-4, 서버 LeagueVisibility) */
 export const VISIBILITIES = [
-  { value: 'PRIVATE', label: '비공개', description: '초대 코드를 받은 사람만 들어올 수 있습니다' },
+  { value: 'PRIVATE', label: '비공개', description: '초대 코드를 받은 유저만 들어올 수 있습니다' },
   { value: 'PUBLIC', label: '공개', description: '리그 찾기에 보이고, 누구나 둘러보고 참가할 수 있습니다' },
 ]
 

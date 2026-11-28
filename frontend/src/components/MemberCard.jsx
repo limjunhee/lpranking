@@ -247,7 +247,7 @@ export default function MemberCard({
         >
           <p className="mb-2 font-semibold break-all">{kickTarget.nickname}</p>
           <p className="mb-3">
-            이 사람의 내 리그 목록에서 이 리그가 사라집니다. 이 사람이 등록한 Riot ID는 리그에 남습니다.{' '}
+            이 유저의 내 리그 목록에서 이 리그가 사라집니다. 이 유저가 등록한 Riot ID는 리그에 남습니다.{' '}
             {banOnKick && '차단된 유저는 차단 해제 전까지 다시 이 리그에 참여할 수 없습니다.'}
           </p>
           <label className="flex items-center gap-2 text-sm text-gray-800">
