@@ -32,7 +32,7 @@ public enum ErrorCode {
     // 공개 리그 바로 참가(T4-5): 비공개 리그는 초대 코드로만
     LEAGUE_NOT_PUBLIC(HttpStatus.FORBIDDEN, "공개 리그가 아닙니다. 초대 코드로 참가해 주세요."),
     // 리그 나가기(T4-5): 리그장은 나갈 수 없고 리그를 삭제해야 한다
-    OWNER_CANNOT_LEAVE(HttpStatus.BAD_REQUEST, "리그장은 리그를 나갈 수 없습니다. 리그를 삭제해 주세요."),
+    OWNER_CANNOT_LEAVE(HttpStatus.BAD_REQUEST, "리그장은 리그를 나갈 수 없습니다. 다른 멤버에게 리그장을 넘기거나 리그를 삭제해 주세요."),
     // 참가 신청(T4-6): "승인 후 참가" 공개 리그
     JOIN_APPROVAL_REQUIRED(HttpStatus.FORBIDDEN, "승인이 필요한 리그입니다. 참가 신청을 해 주세요."),
     JOIN_REQUEST_NOT_NEEDED(HttpStatus.BAD_REQUEST, "바로 참가할 수 있는 리그입니다. 참가하기를 눌러 주세요."),
@@ -41,6 +41,9 @@ public enum ErrorCode {
     // 멤버 내보내기(T4-7): 리그장 자신은 내보낼 수 없다
     CANNOT_KICK_OWNER(HttpStatus.BAD_REQUEST, "리그장은 내보낼 수 없습니다."),
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "이 리그의 멤버가 아닙니다."),
+    // 리그장 넘기기(T4-9)
+    ALREADY_OWNER(HttpStatus.BAD_REQUEST, "이미 리그장입니다. 다른 멤버를 골라 주세요."),
+    TRANSFER_TARGET_LEAGUE_LIMIT(HttpStatus.BAD_REQUEST, "받는 사람이 이미 리그를 5개 가지고 있습니다."),
 
     // 플레이어
     LEAGUE_PLAYER_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "리그에는 최대 20명까지 등록할 수 있습니다."),

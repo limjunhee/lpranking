@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { getErrorMessage } from '../api/client.js'
-import { approveJoinRequest, fetchJoinRequests, fetchMembers, kickMember, rejectJoinRequest } from '../api/league.js'
+import {
+  approveJoinRequest,
+  fetchJoinRequests,
+  fetchMembers,
+  kickMember,
+  rejectJoinRequest,
+  transferOwnership,
+} from '../api/league.js'
 import { formatDateTime } from '../format.js'
 import ConfirmModal from './ConfirmModal.jsx'
 import ErrorAlert from './ErrorAlert.jsx'
@@ -14,8 +21,11 @@ import ErrorAlert from './ErrorAlert.jsx'
  * - 오류는 카드 안에 보여 준다 (승인·거절은 카드 안에서 일어나는 일이라)
  * - 리그장에게만: 리그장이 아닌 멤버 줄마다 "내보내기"(T4-7) → 경고 창 → 성공하면 onKicked(닉네임)
  *   다시 들어오는 것은 막지 않으므로, 경고 창에 이 리그의 참가 방식대로 다시 들어오는 방법을 적어 둔다
+ * - 리그장에게만: "넘기기"(T4-9) → 경고 창 → 성공하면 onTransferred(닉네임). 부른 쪽이 상세를 다시 불러오면
+ *   isOwner가 false가 되어 이 카드도 일반 멤버 화면(버튼·신청 목록 없음)으로 다시 불러온다
+ * - 멤버 줄은 좁은 화면에서 버튼이 닉네임 아래로 내려가도록 줄바꿈을 허용한다
  */
-export default function MemberCard({ leagueId, isOwner, visibility, joinPolicy, onChanged, onKicked }) {
+export default function MemberCard({ leagueId, isOwner, visibility, joinPolicy, onChanged, onKicked, onTransferred }) {
   const [members, setMembers] = useState([])
   const [requests, setRequests] = useState([])
   // 'loading' | 'ready' | 'error'
@@ -24,6 +34,8 @@ export default function MemberCard({ leagueId, isOwner, visibility, joinPolicy, 
   const [busyRequestId, setBusyRequestId] = useState(null)
   // 내보내기 경고 창에 띄운 멤버. null이면 창 닫힘
   const [kickTarget, setKickTarget] = useState(null)
+  // 리그장 넘기기 경고 창에 띄운 멤버 (T4-9). null이면 창 닫힘
+  const [transferTarget, setTransferTarget] = useState(null)
 
   const load = useCallback(async () => {
     try {
@@ -67,6 +79,14 @@ export default function MemberCard({ leagueId, isOwner, visibility, joinPolicy, 
     setKickTarget(null)
     await load()
     onKicked?.(target.nickname)
+  }
+
+  // 경고 창에서 "넘기기"를 누르면 부른다 (T4-9). 실패하면 경고 창 안에 오류가 나온다(ConfirmModal)
+  const handleTransfer = async () => {
+    const target = transferTarget
+    await transferOwnership(leagueId, target.userId)
+    setTransferTarget(null)
+    onTransferred?.(target.nickname)
   }
 
   // 내보낸 사람이 다시 들어올 수 있는 방법 (다시 들어오는 것은 막지 않는다)
@@ -130,19 +150,28 @@ export default function MemberCard({ leagueId, isOwner, visibility, joinPolicy, 
           {isOwner && requests.length > 0 && <h3 className="mb-1 text-xs font-semibold text-gray-500">멤버</h3>}
           <ul className="divide-y divide-gray-100">
             {members.map((member) => (
-              <li key={member.userId} className="flex items-center gap-2 py-1.5">
-                <span className="text-sm break-words break-keep">{member.nickname}</span>
+              <li key={member.userId} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
+                <span className="min-w-0 text-sm break-words break-keep">{member.nickname}</span>
                 {member.owner && (
                   <span className="shrink-0 rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">리그장</span>
                 )}
                 {isOwner && !member.owner && (
-                  <button
-                    type="button"
-                    onClick={() => setKickTarget(member)}
-                    className="ml-auto shrink-0 rounded border border-gray-300 px-2 py-0.5 text-xs whitespace-nowrap text-gray-600 hover:border-red-300 hover:text-red-600"
-                  >
-                    내보내기<span className="sr-only">: {member.nickname}</span>
-                  </button>
+                  <div className="ml-auto flex shrink-0 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setTransferTarget(member)}
+                      className="rounded border border-gray-300 px-2 py-0.5 text-xs whitespace-nowrap text-gray-600 hover:border-blue-300 hover:text-blue-700"
+                    >
+                      넘기기<span className="sr-only">: {member.nickname}에게 리그장</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setKickTarget(member)}
+                      className="rounded border border-gray-300 px-2 py-0.5 text-xs whitespace-nowrap text-gray-600 hover:border-red-300 hover:text-red-600"
+                    >
+                      내보내기<span className="sr-only">: {member.nickname}</span>
+                    </button>
+                  </div>
                 )}
               </li>
             ))}
@@ -161,6 +190,22 @@ export default function MemberCard({ leagueId, isOwner, visibility, joinPolicy, 
           <p className="mb-2 font-semibold break-all">{kickTarget.nickname}</p>
           <p>
             이 사람의 내 리그 목록에서 이 리그가 사라집니다. 이 사람이 등록한 Riot ID는 리그에 남습니다. {rejoinNote}
+          </p>
+        </ConfirmModal>
+      )}
+
+      {transferTarget && (
+        <ConfirmModal
+          title="리그장을 넘길까요?"
+          confirmLabel="넘기기"
+          confirmingLabel="넘기는 중…"
+          onConfirm={handleTransfer}
+          onClose={() => setTransferTarget(null)}
+        >
+          <p className="mb-2 font-semibold break-all">{transferTarget.nickname}</p>
+          <p>
+            넘기면 나는 일반 멤버가 됩니다. 리그 설정·삭제, 멤버 내보내기, 플레이어 삭제, 참가 신청 승인은 새 리그장이
+            하게 됩니다. 되돌리려면 새 리그장이 다시 넘겨 줘야 합니다.
           </p>
         </ConfirmModal>
       )}

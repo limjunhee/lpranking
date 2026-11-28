@@ -22,6 +22,7 @@ import io.github.limjunhee.lpranking.league.dto.LeagueJoinRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueMemberResponse;
 import io.github.limjunhee.lpranking.league.dto.LeagueSettingsRequest;
 import io.github.limjunhee.lpranking.league.dto.LeagueSummaryResponse;
+import io.github.limjunhee.lpranking.league.dto.OwnerTransferRequest;
 import io.github.limjunhee.lpranking.league.dto.PublicLeaguePageResponse;
 import io.github.limjunhee.lpranking.league.service.LeagueService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -92,6 +93,16 @@ public class LeagueController {
     @DeleteMapping("/{leagueId}/members/me")
     public ResponseEntity<Void> leaveLeague(@AuthenticationPrincipal Long userId, @PathVariable Long leagueId) {
         leagueService.leaveLeague(userId, leagueId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "리그장 넘기기",
+            description = "리그장만. 받는 사람은 이 리그의 멤버여야 한다(아니면 404 MEMBER_NOT_FOUND). 자기 자신 400 ALREADY_OWNER, "
+                    + "받는 사람이 이미 리그 5개의 리그장이면 400 TRANSFER_TARGET_LEAGUE_LIMIT. 예전 리그장은 일반 멤버로 남는다.")
+    @PutMapping("/{leagueId}/owner")
+    public ResponseEntity<Void> transferOwnership(@AuthenticationPrincipal Long userId, @PathVariable Long leagueId,
+                                                  @Valid @RequestBody OwnerTransferRequest request) {
+        leagueService.transferOwnership(userId, leagueId, request.userId());
         return ResponseEntity.noContent().build();
     }
 

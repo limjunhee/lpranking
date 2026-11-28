@@ -34,7 +34,7 @@ import { formatDateTime, formatWeekStart, objectParticle } from '../format.js'
  * - (리그장만) 제목 옆 "리그 설정"(T4-4)과 "리그 삭제". 삭제는 브라우저 확인 창 대신 경고 창(ConfirmModal)으로 묻는다 (사용자 요청)
  * - 공개 리그를 멤버가 아닌 사람이 보면(T4-5): "둘러보는 중" 안내와 "참가하기". 초대 코드·Riot ID 등록은 숨긴다(읽기 전용)
  * - 승인 후 참가 공개 리그(T4-6)를 둘러보면 "참가 신청" / 신청해 두었으면 "신청 취소"
- * - 멤버에게는 Riot ID 등록 카드 옆(좁은 화면은 아래)에 멤버 카드(멤버 목록, 리그장에게는 참가 신청 승인·거절(T4-6)·멤버 내보내기(T4-7))
+ * - 멤버에게는 Riot ID 등록 카드 옆(좁은 화면은 아래)에 멤버 카드(멤버 목록, 리그장에게는 참가 신청 승인·거절(T4-6)·멤버 내보내기(T4-7)·리그장 넘기기(T4-9))
  * - 리그장의 플레이어 삭제도 같은 경고 창으로 묻는다(T4-7). 리그 안에서 지우는 일은 모두 같은 모양
  * - 리그장이 아닌 멤버는 제목 줄 오른쪽에 빨간 "리그 나가기"(T4-5) → 경고 창. 리그장은 나갈 수 없고 리그 삭제만 (사용자 요청: 스크롤 없이 보이게)
  * - 결과 안내는 위쪽 한 자리 (성공 초록, 오류 빨강) — T3-5와 같은 방식
@@ -114,6 +114,12 @@ export default function LeagueDetailPage() {
   // 멤버 내보내기 (T4-7, 멤버 카드에서): 결과를 위쪽 안내에 보여 주고 상세(멤버 수)를 다시 불러온다
   const handleKicked = (nickname) => {
     showSuccess(<><strong className="break-all">{nickname}</strong>님을 내보냈습니다.</>)
+    load()
+  }
+
+  // 리그장 넘기기 (T4-9, 멤버 카드에서): 다시 불러오면 isOwner가 false가 되어 리그장 버튼이 사라지고 "리그 나가기"가 보인다
+  const handleTransferred = (nickname) => {
+    showSuccess(<><strong className="break-all">{nickname}</strong>님에게 리그장을 넘겼습니다.</>)
     load()
   }
 
@@ -373,6 +379,7 @@ export default function LeagueDetailPage() {
             joinPolicy={league.joinPolicy}
             onChanged={load}
             onKicked={handleKicked}
+            onTransferred={handleTransferred}
           />
         </div>
       )}

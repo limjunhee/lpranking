@@ -119,4 +119,9 @@ public class League extends BaseTimeEntity {
     public boolean isOwnedBy(Long userId) {
         return owner.getId().equals(userId);
     }
+
+    /** 리그장 넘기기 (T4-9). 받는 사람이 멤버인지, 리그 수 제한은 서비스가 먼저 확인한다 */
+    public void transferOwnership(User newOwner) {
+        this.owner = newOwner;
+    }
 }

@@ -62,6 +62,11 @@ export async function leaveLeague(leagueId) {
   await client.delete(`/leagues/${leagueId}/members/me`)
 }
 
+/** 리그장 넘기기 (T4-9, 리그장만). 받는 사람은 이 리그의 멤버여야 한다. 나는 일반 멤버로 남는다 */
+export async function transferOwnership(leagueId, userId) {
+  await client.put(`/leagues/${leagueId}/owner`, { userId })
+}
+
 /** 멤버 내보내기 (T4-7, 리그장만). 그 사람이 등록한 Riot ID는 리그에 남는다 */
 export async function kickMember(leagueId, userId) {
   await client.delete(`/leagues/${leagueId}/members/${userId}`)

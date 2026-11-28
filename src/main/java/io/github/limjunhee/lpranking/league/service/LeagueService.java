@@ -211,6 +211,34 @@ public class LeagueService {
     }
 
     /**
+     * 리그장 넘기기 (T4-9): 리그장이 다른 멤버에게 리그장을 넘긴다. 예전 리그장은 일반 멤버로 남는다(원하면 그다음에 나가기).
+     * leagues.owner_id와 함께 두 사람의 league_users.role(OWNER/MEMBER)도 바꿔 데이터가 어긋나지 않게 한다.
+     * 초대 코드·등록된 Riot ID·대기 중인 참가 신청은 그대로(신청은 새 리그장이 처리).
+     * 없는 리그 404, 리그장이 아니면 403(NOT_LEAGUE_OWNER), 자기 자신 400(ALREADY_OWNER),
+     * 받는 사람이 멤버가 아니면 404(MEMBER_NOT_FOUND), 받는 사람이 이미 리그장인 리그가 최대 개수(5)면
+     * 400(TRANSFER_TARGET_LEAGUE_LIMIT) — 넘기기로 "1인 최대 5개" 제한을 우회하지 못하게.
+     */
+    @Transactional
+    public void transferOwnership(Long userId, Long leagueId, Long targetUserId) {
+        League league = findLeague(leagueId);
+        if (!league.isOwnedBy(userId)) {
+            throw new BusinessException(ErrorCode.NOT_LEAGUE_OWNER);
+        }
+        if (league.isOwnedBy(targetUserId)) {
+            throw new BusinessException(ErrorCode.ALREADY_OWNER);
+        }
+        LeagueUser target = leagueUserRepository.findByLeagueIdAndUserId(leagueId, targetUserId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        if (leagueRepository.countByOwnerId(targetUserId) >= maxOwnedLeagues) {
+            throw new BusinessException(ErrorCode.TRANSFER_TARGET_LEAGUE_LIMIT);
+        }
+        leagueUserRepository.findByLeagueIdAndUserId(leagueId, userId)
+                .ifPresent(previous -> previous.changeRole(LeagueRole.MEMBER));
+        target.changeRole(LeagueRole.OWNER);
+        league.transferOwnership(target.getUser());
+    }
+
+    /**
      * 공개 리그 목록 (T4-5 리그 찾기): 최신순, 한 페이지 20개, 이름 검색(포함, 대소문자 무시, 앞뒤 공백 무시).
      * 쿼리 수는 리그 수와 관계없다: ① 리그 + 리그장(join fetch, 페이지) ② 전체 개수 ③ 회원 수 ④ 플레이어 수 ⑤ 내가 참가한 리그
      * ⑥ 내가 신청해 둔 리그(T4-6).

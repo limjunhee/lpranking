@@ -67,4 +67,9 @@ public class LeagueUser {
     public static LeagueUser of(League league, User user, LeagueRole role) {
         return new LeagueUser(league, user, role);
     }
+
+    /** 리그장 넘기기(T4-9): 리그의 owner와 함께 두 사람의 역할도 바꿔 데이터가 어긋나지 않게 한다 */
+    public void changeRole(LeagueRole role) {
+        this.role = role;
+    }
 }

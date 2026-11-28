@@ -27,6 +27,7 @@ import io.github.limjunhee.lpranking.league.dto.PublicLeaguePageResponse;
 import io.github.limjunhee.lpranking.league.dto.PublicLeagueResponse;
 import io.github.limjunhee.lpranking.league.entity.League;
 import io.github.limjunhee.lpranking.league.entity.LeaguePlayer;
+import io.github.limjunhee.lpranking.league.entity.LeagueRole;
 import io.github.limjunhee.lpranking.league.entity.LeagueVisibility;
 import io.github.limjunhee.lpranking.league.entity.RankingMode;
 import io.github.limjunhee.lpranking.league.repository.LeaguePlayerRepository;
@@ -45,7 +46,7 @@ import io.github.limjunhee.lpranking.user.entity.User;
 import io.github.limjunhee.lpranking.user.repository.UserRepository;
 
 /**
- * 리그 찾기·공개 리그 둘러보기·바로 참가·나가기 (T4-5), 멤버 내보내기 (T4-7). 테스트 DB를 쓰고 테스트마다 롤백한다.
+ * 리그 찾기·공개 리그 둘러보기·바로 참가·나가기 (T4-5), 멤버 내보내기 (T4-7), 리그장 넘기기 (T4-9). 테스트 DB를 쓰고 테스트마다 롤백한다.
  * Riot은 부르지 않는다(둘러보기·참가·나가기는 Riot과 관계없고, 등록 거절은 Riot 전에 끝나야 한다).
  */
 @SpringBootTest
@@ -368,5 +369,88 @@ class PublicLeagueServiceTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_FOUND);
 
         assertThat(leagueService.getMembers(owner.getId(), leagueId)).hasSize(3);
+    }
+
+    // ===== 리그장 넘기기 (T4-9) =====
+
+    @Test
+    @DisplayName("리그장 넘기기: 리그장과 역할이 바뀌고, 예전 리그장은 멤버로 남아 나갈 수 있다. 초대 코드·Riot ID·참가 신청은 그대로")
+    void transfer_success() {
+        Long leagueId = createLeague(owner, "공개 리그", LeagueVisibility.PUBLIC);
+        leagueService.joinPublicLeague(visitor.getId(), leagueId);
+        Player addedByOwner = addPlayer(leagueId, "리그장친구", owner);
+        String inviteCode = leagueService.getLeague(owner.getId(), leagueId).inviteCode();
+
+        leagueService.transferOwnership(owner.getId(), leagueId, visitor.getId());
+
+        League league = leagueRepository.findById(leagueId).orElseThrow();
+        assertThat(league.isOwnedBy(visitor.getId())).isTrue();
+        assertThat(leagueUserRepository.findByLeagueIdAndUserId(leagueId, visitor.getId()).orElseThrow().getRole())
+                .isEqualTo(LeagueRole.OWNER);
+        assertThat(leagueUserRepository.findByLeagueIdAndUserId(leagueId, owner.getId()).orElseThrow().getRole())
+                .isEqualTo(LeagueRole.MEMBER);
+        assertThat(leagueService.getLeague(visitor.getId(), leagueId).isOwner()).isTrue();
+        assertThat(leagueService.getLeague(visitor.getId(), leagueId).inviteCode()).isEqualTo(inviteCode);
+        assertThat(leagueService.getLeague(owner.getId(), leagueId).isOwner()).isFalse();
+        assertThat(leaguePlayerRepository.existsByLeagueIdAndPlayerId(leagueId, addedByOwner.getId())).isTrue();
+        assertThat(leagueService.getMembers(owner.getId(), leagueId))
+                .extracting("nickname").containsExactly("구경꾼", "리그장");
+
+        leagueService.leaveLeague(owner.getId(), leagueId);
+        assertThat(leagueUserRepository.existsByLeagueIdAndUserId(leagueId, owner.getId())).isFalse();
+    }
+
+    @Test
+    @DisplayName("넘긴 뒤에는 예전 리그장이 설정·내보내기·다시 넘기기를 할 수 없고(403), 새 리그장은 할 수 있다")
+    void transfer_permissionsMove() {
+        Long leagueId = createLeague(owner, "공개 리그", LeagueVisibility.PUBLIC);
+        leagueService.joinPublicLeague(visitor.getId(), leagueId);
+        leagueService.transferOwnership(owner.getId(), leagueId, visitor.getId());
+        LeagueSettingsRequest settings = new LeagueSettingsRequest("이름 바꿈", RankingMode.TIER, LeagueVisibility.PUBLIC);
+
+        assertThatThrownBy(() -> leagueService.updateSettings(owner.getId(), leagueId, settings))
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
+        assertThatThrownBy(() -> leagueService.kickMember(owner.getId(), leagueId, visitor.getId()))
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
+        assertThatThrownBy(() -> leagueService.transferOwnership(owner.getId(), leagueId, owner.getId()))
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
+
+        assertThat(leagueService.updateSettings(visitor.getId(), leagueId, settings).name()).isEqualTo("이름 바꿈");
+        leagueService.transferOwnership(visitor.getId(), leagueId, owner.getId());
+        assertThat(leagueRepository.findById(leagueId).orElseThrow().isOwnedBy(owner.getId())).isTrue();
+    }
+
+    @Test
+    @DisplayName("넘기기 거절: 리그장이 아니면 403, 자기 자신 400, 멤버가 아닌 회원 404, 받는 사람이 리그 5개의 리그장이면 400, 없는 리그 404")
+    void transfer_rejected() {
+        Long leagueId = createLeague(owner, "공개 리그", LeagueVisibility.PUBLIC);
+        leagueService.joinPublicLeague(visitor.getId(), leagueId);
+        User outsider = saveUser("outsider", "외부인");
+
+        assertThatThrownBy(() -> leagueService.transferOwnership(visitor.getId(), leagueId, visitor.getId()))
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
+        assertThatThrownBy(() -> leagueService.transferOwnership(owner.getId(), leagueId, owner.getId()))
+                .extracting("errorCode").isEqualTo(ErrorCode.ALREADY_OWNER);
+        assertThatThrownBy(() -> leagueService.transferOwnership(owner.getId(), leagueId, outsider.getId()))
+                .extracting("errorCode").isEqualTo(ErrorCode.MEMBER_NOT_FOUND);
+        assertThatThrownBy(() -> leagueService.transferOwnership(owner.getId(), leagueId + 999, visitor.getId()))
+                .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_FOUND);
+
+        for (int i = 1; i <= 5; i++) {
+            createLeague(visitor, "구경꾼 리그 " + i, LeagueVisibility.PRIVATE);
+        }
+        assertThatThrownBy(() -> leagueService.transferOwnership(owner.getId(), leagueId, visitor.getId()))
+                .extracting("errorCode").isEqualTo(ErrorCode.TRANSFER_TARGET_LEAGUE_LIMIT);
+
+        assertThat(leagueRepository.findById(leagueId).orElseThrow().isOwnedBy(owner.getId())).isTrue();
+    }
+
+    @Test
+    @DisplayName("리그장이 나가려고 하면 넘기기나 삭제를 안내한다")
+    void ownerLeave_messageMentionsTransfer() {
+        Long leagueId = createLeague(owner, "공개 리그", LeagueVisibility.PUBLIC);
+
+        assertThatThrownBy(() -> leagueService.leaveLeague(owner.getId(), leagueId))
+                .hasMessageContaining("리그장을 넘기거나");
     }
 }

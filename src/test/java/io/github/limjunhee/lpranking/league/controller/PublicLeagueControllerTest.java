@@ -4,6 +4,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.MockMvc;
@@ -30,7 +32,7 @@ import io.github.limjunhee.lpranking.user.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
 
 /**
- * 리그 찾기·공개 리그 바로 참가·리그 나가기 API (T4-5), 멤버 내보내기 API (T4-7). 실제 보안 필터를 거친다.
+ * 리그 찾기·공개 리그 바로 참가·리그 나가기 API (T4-5), 멤버 내보내기 API (T4-7), 리그장 넘기기 API (T4-9). 실제 보안 필터를 거친다.
  */
 @SpringBootTest
 @Transactional
@@ -189,5 +191,39 @@ class PublicLeagueControllerTest {
                 .andExpect(jsonPath("$.code").value("MEMBER_NOT_FOUND"));
         mockMvc.perform(get("/api/leagues").cookie(visitorCookie))
                 .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("PUT /api/leagues/{id}/owner: 리그장 204(받은 사람이 리그장), 예전 리그장 403, 자기 자신 400, 멤버 아님 404, userId 없음 400, 로그인 안 하면 401")
+    void transferOwner() throws Exception {
+        mockMvc.perform(post("/api/leagues/{id}/join", publicId).cookie(visitorCookie))
+                .andExpect(status().isOk());
+        String toVisitor = "{\"userId\":" + visitor.getId() + "}";
+        String toOwner = "{\"userId\":" + owner.getId() + "}";
+
+        mockMvc.perform(put("/api/leagues/{id}/owner", publicId).contentType(MediaType.APPLICATION_JSON).content(toVisitor))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/leagues/{id}/owner", publicId).cookie(ownerCookie)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        mockMvc.perform(put("/api/leagues/{id}/owner", publicId).cookie(ownerCookie)
+                        .contentType(MediaType.APPLICATION_JSON).content(toOwner))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ALREADY_OWNER"));
+        mockMvc.perform(put("/api/leagues/{id}/owner", privateId).cookie(ownerCookie)
+                        .contentType(MediaType.APPLICATION_JSON).content(toVisitor))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("MEMBER_NOT_FOUND"));
+
+        mockMvc.perform(put("/api/leagues/{id}/owner", publicId).cookie(ownerCookie)
+                        .contentType(MediaType.APPLICATION_JSON).content(toVisitor))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/leagues/{id}", publicId).cookie(visitorCookie))
+                .andExpect(jsonPath("$.isOwner").value(true));
+        mockMvc.perform(put("/api/leagues/{id}/owner", publicId).cookie(ownerCookie)
+                        .contentType(MediaType.APPLICATION_JSON).content(toOwner))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("NOT_LEAGUE_OWNER"));
     }
 }
