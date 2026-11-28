@@ -12,8 +12,8 @@
 - 회원가입·로그인 (JWT, httpOnly 쿠키)
 - 리그 만들기(1인 최대 5개): 이름, 랭킹 방식(주간 상승량 / 티어), 공개 여부, 공개 리그의 참가 방식(바로 참가 / 승인 후 참가)을 고르고, 리그장이 나중에 바꿀 수 있음
 - 8자리 초대 코드로 참가, 또는 **리그 찾기**에서 공개 리그를 둘러보고(순위표·그래프 읽기 전용) 바로 참가하거나, 승인 후 참가 리그는 참가 신청 → 리그장이 승인·거절
-- 멤버 카드: 리그 멤버 목록, 리그장에게는 대기 중인 참가 신청과 승인·거절 버튼, 멤버 내보내기 (내 리그 목록에도 "참가 신청 N" 표시)
-- 리그 나가기 (리그장은 삭제만). 리그 삭제·나가기·멤버 내보내기·플레이어 삭제는 경고 창으로 한 번 더 확인
+- 멤버 카드: 리그 멤버 목록, 리그장에게는 대기 중인 참가 신청과 승인·거절 버튼, 멤버 내보내기·리그장 넘기기 (내 리그 목록에도 "참가 신청 N" 표시)
+- 리그 나가기 (리그장은 다른 멤버에게 리그장을 넘긴 뒤 나가거나 리그 삭제). 리그 삭제·나가기·멤버 내보내기·플레이어 삭제는 경고 창으로 한 번 더 확인
 - Riot ID 등록 (`이름#태그`, 리그당 최대 20명)
 - 5분마다 솔로랭크 자동 수집, 값이 바뀔 때만 기록
 - 주간 랭킹: 월요일 00:00(한국 시간) 기준 점수 상승량 순위 (티어 랭킹 리그는 현재 티어 순서, 상승량도 함께 표시)
@@ -103,6 +103,7 @@ io.github.limjunhee.lpranking
 | POST · DELETE | `/api/leagues/{leagueId}/join-requests/{requestId}/approve` · `/join-requests/{requestId}` | 참가 신청 승인 · 거절 (리그장만) |
 | GET | `/api/leagues/{leagueId}/members` | 멤버 목록 (멤버만, 리그장 먼저) |
 | DELETE | `/api/leagues/{leagueId}/members/me` | 리그 나가기 (리그장 제외) |
+| PUT | `/api/leagues/{leagueId}/owner` | 리그장 넘기기 (리그장만, 받는 사람은 멤버, 받는 사람의 리그 5개 제한 확인) |
 | DELETE | `/api/leagues/{leagueId}/members/{userId}` | 멤버 내보내기 (리그장만, 그 사람이 등록한 Riot ID는 남음) |
 | DELETE | `/api/leagues/{leagueId}` | 리그 삭제 (리그장만) |
 | POST | `/api/leagues/{leagueId}/players` | Riot ID 등록 |
@@ -194,7 +195,7 @@ LP만 비교하지 않는 이유는 한 판 이기고 한 판 지면 LP가 같�
 
 ## 테스트
 
-- 백엔드 테스트 268개 (`.\gradlew test`)
+- 백엔드 테스트 273개 (`.\gradlew test`)
 - **실제 Riot API는 호출하지 않습니다.** `MockRestServiceServer`로 응답(200, 404, 429 + `Retry-After`, 500 등)을 흉내 내고, 대기는 가짜 `Sleeper`로 바꿔 테스트가 실제로 기다리지 않게 했습니다.
 - 수집기·PUUID 재조회·닉네임 동기화처럼 Riot을 부르는 기능은 **설정이 켜져 있을 때만 빈이 만들어지게**(`@ConditionalOnProperty`) 해서, 테스트 중에 외부 호출이 일어날 수 없게 했습니다.
 - 서비스·컨트롤러 테스트는 개발 DB와 분리된 MySQL 테스트 DB(`lpranking_test`)에서 돌고, MockMvc에 Spring Security를 그대로 적용해 401·403까지 확인합니다.
