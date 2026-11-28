@@ -112,9 +112,14 @@ export default function LeagueDetailPage() {
   }
 
   // 멤버 내보내기 (T4-7, 멤버 카드에서): 결과를 위쪽 안내에 보여 주고 상세(멤버 수)를 다시 불러온다
-  const handleKicked = (nickname) => {
-    showSuccess(<><strong className="break-all">{nickname}</strong>님을 내보냈습니다.</>)
+  const handleKicked = (nickname, banned) => {
+    showSuccess(<><strong className="break-all">{nickname}</strong>님을 {banned ? '내보내고 차단했습니다.' : '내보냈습니다.'}</>)
     load()
+  }
+
+  // 차단 해제 (T4-11, 멤버 카드에서): 결과만 위쪽 안내에 (멤버 수는 그대로)
+  const handleUnbanned = (nickname) => {
+    showSuccess(<><strong className="break-all">{nickname}</strong>님의 차단을 해제했습니다.</>)
   }
 
   // 리그장 넘기기 (T4-9, 멤버 카드에서): 다시 불러오면 isOwner가 false가 되어 리그장 버튼이 사라지고 "리그 나가기"가 보인다
@@ -380,6 +385,7 @@ export default function LeagueDetailPage() {
             onChanged={load}
             onKicked={handleKicked}
             onTransferred={handleTransferred}
+            onUnbanned={handleUnbanned}
           />
         </div>
       )}

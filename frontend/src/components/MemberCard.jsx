@@ -3,13 +3,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { getErrorMessage } from '../api/client.js'
 import {
   approveJoinRequest,
+  fetchBans,
   fetchJoinRequests,
   fetchMembers,
   kickMember,
   rejectJoinRequest,
   transferOwnership,
+  unbanMember,
 } from '../api/league.js'
-import { formatDateTime } from '../format.js'
+import { formatDate, formatDateTime } from '../format.js'
 import ConfirmModal from './ConfirmModal.jsx'
 import ErrorAlert from './ErrorAlert.jsx'
 
@@ -24,8 +26,19 @@ import ErrorAlert from './ErrorAlert.jsx'
  * - 리그장에게만: "넘기기"(T4-9) → 경고 창 → 성공하면 onTransferred(닉네임). 부른 쪽이 상세를 다시 불러오면
  *   isOwner가 false가 되어 이 카드도 일반 멤버 화면(버튼·신청 목록 없음)으로 다시 불러온다
  * - 멤버 줄은 좁은 화면에서 버튼이 닉네임 아래로 내려가도록 줄바꿈을 허용한다
+ * - 차단(T4-11): 내보내기 경고 창의 "다시 들어오지 못하게 차단" 체크 칸. 체크하면 안내 문구가 차단 안내로 바뀐다(사용자 문구).
+ *   리그장에게만 카드 아래 "차단 n명"(펼치기) → 줄마다 "차단 해제" → 경고 창 [아니오] [예] (사용자 문구) → onUnbanned(닉네임)
  */
-export default function MemberCard({ leagueId, isOwner, visibility, joinPolicy, onChanged, onKicked, onTransferred }) {
+export default function MemberCard({
+  leagueId,
+  isOwner,
+  visibility,
+  joinPolicy,
+  onChanged,
+  onKicked,
+  onTransferred,
+  onUnbanned,
+}) {
   const [members, setMembers] = useState([])
   const [requests, setRequests] = useState([])
   // 'loading' | 'ready' | 'error'
@@ -36,15 +49,22 @@ export default function MemberCard({ leagueId, isOwner, visibility, joinPolicy, 
   const [kickTarget, setKickTarget] = useState(null)
   // 리그장 넘기기 경고 창에 띄운 멤버 (T4-9). null이면 창 닫힘
   const [transferTarget, setTransferTarget] = useState(null)
+  // 차단 (T4-11): 리그장에게만 불러오는 차단 목록, 내보내기 창의 체크 칸, 해제 경고 창에 띄운 사람, 목록 펼침
+  const [bans, setBans] = useState([])
+  const [banOnKick, setBanOnKick] = useState(false)
+  const [unbanTarget, setUnbanTarget] = useState(null)
+  const [bansOpen, setBansOpen] = useState(false)
 
   const load = useCallback(async () => {
     try {
-      const [memberData, requestData] = await Promise.all([
+      const [memberData, requestData, banData] = await Promise.all([
         fetchMembers(leagueId),
         isOwner ? fetchJoinRequests(leagueId) : Promise.resolve([]),
+        isOwner ? fetchBans(leagueId) : Promise.resolve([]),
       ])
       setMembers(memberData)
       setRequests(requestData)
+      setBans(banData)
       setStatus('ready')
     } catch (err) {
       setError(getErrorMessage(err))
@@ -75,10 +95,25 @@ export default function MemberCard({ leagueId, isOwner, visibility, joinPolicy, 
   // 경고 창에서 "내보내기"를 누르면 부른다. 실패하면 경고 창 안에 오류가 나온다(ConfirmModal)
   const handleKick = async () => {
     const target = kickTarget
-    await kickMember(leagueId, target.userId)
+    const ban = banOnKick
+    await kickMember(leagueId, target.userId, ban)
     setKickTarget(null)
     await load()
-    onKicked?.(target.nickname)
+    onKicked?.(target.nickname, ban)
+  }
+
+  const openKick = (member) => {
+    setBanOnKick(false)
+    setKickTarget(member)
+  }
+
+  // 차단 해제 경고 창에서 "예"를 누르면 부른다 (T4-11). 실패하면 경고 창 안에 오류가 나온다(ConfirmModal)
+  const handleUnban = async () => {
+    const target = unbanTarget
+    await unbanMember(leagueId, target.userId)
+    setUnbanTarget(null)
+    await load()
+    onUnbanned?.(target.nickname)
   }
 
   // 경고 창에서 "넘기기"를 누르면 부른다 (T4-9). 실패하면 경고 창 안에 오류가 나온다(ConfirmModal)
@@ -95,7 +130,7 @@ export default function MemberCard({ leagueId, isOwner, visibility, joinPolicy, 
       ? '초대 코드를 알고 있으면 다시 들어올 수 있습니다.'
       : joinPolicy === 'APPROVAL'
         ? '다시 들어오려면 참가 신청을 하고 승인을 받아야 합니다.'
-        : '공개 리그라 다시 참가할 수 있습니다. 막으려면 리그 설정에서 참가 방식을 "승인 후 참가"로 바꾸세요.'
+        : '공개 리그라 다시 참가할 수 있습니다.'
 
   return (
     <section aria-labelledby="member-card-title" className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
@@ -166,7 +201,7 @@ export default function MemberCard({ leagueId, isOwner, visibility, joinPolicy, 
                     </button>
                     <button
                       type="button"
-                      onClick={() => setKickTarget(member)}
+                      onClick={() => openKick(member)}
                       className="rounded border border-gray-300 px-2 py-0.5 text-xs whitespace-nowrap text-gray-600 hover:border-red-300 hover:text-red-600"
                     >
                       내보내기<span className="sr-only">: {member.nickname}</span>
@@ -179,6 +214,39 @@ export default function MemberCard({ leagueId, isOwner, visibility, joinPolicy, 
         </div>
       )}
 
+      {status === 'ready' && isOwner && bans.length > 0 && (
+        <div className="mt-3 border-t border-gray-100 pt-3">
+          <button
+            type="button"
+            onClick={() => setBansOpen((open) => !open)}
+            aria-expanded={bansOpen}
+            aria-controls="member-card-bans"
+            className="text-xs font-semibold text-gray-500 hover:text-gray-700"
+          >
+            {bansOpen ? '▾' : '▸'} 차단 {bans.length}명
+          </button>
+          {bansOpen && (
+            <ul id="member-card-bans" className="mt-1 divide-y divide-gray-100">
+              {bans.map((ban) => (
+                <li key={ban.userId} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
+                  <div className="min-w-0">
+                    <p className="text-sm break-words break-keep">{ban.nickname}</p>
+                    <p className="text-xs text-gray-400">{formatDate(ban.bannedAt)} 차단</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setUnbanTarget(ban)}
+                    className="ml-auto shrink-0 rounded border border-gray-300 px-2 py-0.5 text-xs whitespace-nowrap text-gray-600 hover:bg-gray-100"
+                  >
+                    차단 해제<span className="sr-only">: {ban.nickname}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
       {kickTarget && (
         <ConfirmModal
           title="멤버를 내보낼까요?"
@@ -188,9 +256,32 @@ export default function MemberCard({ leagueId, isOwner, visibility, joinPolicy, 
           onClose={() => setKickTarget(null)}
         >
           <p className="mb-2 font-semibold break-all">{kickTarget.nickname}</p>
-          <p>
-            이 사람의 내 리그 목록에서 이 리그가 사라집니다. 이 사람이 등록한 Riot ID는 리그에 남습니다. {rejoinNote}
+          <p className="mb-3">
+            이 사람의 내 리그 목록에서 이 리그가 사라집니다. 이 사람이 등록한 Riot ID는 리그에 남습니다.{' '}
+            {banOnKick ? '차단된 유저는 차단 해제 전까지 다시 이 리그에 참여할 수 없습니다.' : rejoinNote}
           </p>
+          <label className="flex items-center gap-2 text-sm text-gray-800">
+            <input
+              type="checkbox"
+              checked={banOnKick}
+              onChange={(event) => setBanOnKick(event.target.checked)}
+              className="h-4 w-4 accent-red-600"
+            />
+            다시 들어오지 못하게 차단
+          </label>
+        </ConfirmModal>
+      )}
+
+      {unbanTarget && (
+        <ConfirmModal
+          title={`${unbanTarget.nickname}님의 차단을 해제할까요?`}
+          confirmLabel="예"
+          confirmingLabel="해제하는 중…"
+          cancelLabel="아니오"
+          onConfirm={handleUnban}
+          onClose={() => setUnbanTarget(null)}
+        >
+          <p>해제하면 초대 코드나 참가하기로 다시 이 리그에 들어올 수 있습니다.</p>
         </ConfirmModal>
       )}
 

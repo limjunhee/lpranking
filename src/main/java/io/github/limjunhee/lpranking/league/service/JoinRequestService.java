@@ -33,13 +33,16 @@ public class JoinRequestService {
     private final LeagueUserRepository leagueUserRepository;
     private final JoinRequestRepository joinRequestRepository;
     private final UserRepository userRepository;
+    private final LeagueBanService leagueBanService;
 
     public JoinRequestService(LeagueRepository leagueRepository, LeagueUserRepository leagueUserRepository,
-            JoinRequestRepository joinRequestRepository, UserRepository userRepository) {
+            JoinRequestRepository joinRequestRepository, UserRepository userRepository,
+            LeagueBanService leagueBanService) {
         this.leagueRepository = leagueRepository;
         this.leagueUserRepository = leagueUserRepository;
         this.joinRequestRepository = joinRequestRepository;
         this.userRepository = userRepository;
+        this.leagueBanService = leagueBanService;
     }
 
     /**
@@ -58,6 +61,8 @@ public class JoinRequestService {
         if (!league.requiresApproval()) {
             throw new BusinessException(ErrorCode.JOIN_REQUEST_NOT_NEEDED);
         }
+        // 차단된 사람은 신청도 할 수 없다 (T4-11, 403 BANNED_FROM_LEAGUE)
+        leagueBanService.requireNotBanned(leagueId, userId);
         if (leagueUserRepository.existsByLeagueIdAndUserId(leagueId, userId)) {
             throw new BusinessException(ErrorCode.ALREADY_JOINED);
         }

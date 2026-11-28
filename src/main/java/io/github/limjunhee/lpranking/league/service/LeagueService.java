@@ -69,6 +69,7 @@ public class LeagueService {
     private final InviteCodeGenerator inviteCodeGenerator;
     private final LeagueAccessChecker leagueAccessChecker;
     private final JoinRequestRepository joinRequestRepository;
+    private final LeagueBanService leagueBanService;
     private final int maxOwnedLeagues;
 
     public LeagueService(
@@ -79,6 +80,7 @@ public class LeagueService {
             InviteCodeGenerator inviteCodeGenerator,
             LeagueAccessChecker leagueAccessChecker,
             JoinRequestRepository joinRequestRepository,
+            LeagueBanService leagueBanService,
             @Value("${lpranking.league.max-owned-leagues}") int maxOwnedLeagues) {
         this.leagueRepository = leagueRepository;
         this.leagueUserRepository = leagueUserRepository;
@@ -87,6 +89,7 @@ public class LeagueService {
         this.inviteCodeGenerator = inviteCodeGenerator;
         this.leagueAccessChecker = leagueAccessChecker;
         this.joinRequestRepository = joinRequestRepository;
+        this.leagueBanService = leagueBanService;
         this.maxOwnedLeagues = maxOwnedLeagues;
     }
 
@@ -124,6 +127,8 @@ public class LeagueService {
         League league = leagueRepository.findByInviteCode(normalizeInviteCode(request.inviteCode()))
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INVITE_CODE));
 
+        // 차단된 사람은 초대 코드를 알아도 들어올 수 없다 (T4-11, 403 BANNED_FROM_LEAGUE)
+        leagueBanService.requireNotBanned(league.getId(), userId);
         if (leagueUserRepository.existsByLeagueIdAndUserId(league.getId(), userId)) {
             throw new BusinessException(ErrorCode.ALREADY_JOINED);
         }
@@ -155,6 +160,7 @@ public class LeagueService {
         if (!league.isPublic()) {
             throw new BusinessException(ErrorCode.LEAGUE_NOT_PUBLIC);
         }
+        leagueBanService.requireNotBanned(leagueId, userId);
         if (leagueUserRepository.existsByLeagueIdAndUserId(leagueId, userId)) {
             throw new BusinessException(ErrorCode.ALREADY_JOINED);
         }
@@ -192,12 +198,13 @@ public class LeagueService {
     /**
      * 멤버 내보내기 (T4-7): 리그장이 다른 멤버를 리그에서 뺀다. 나가기(T4-5)와 같이 참가 기록만 지우고,
      * 그 사람이 등록한 Riot ID는 리그에 남긴다(다른 멤버의 순위표 유지. 필요하면 리그장이 순위표에서 따로 삭제).
-     * 다시 들어오는 것은 막지 않는다(초대 코드·바로 참가·참가 신청 모두 지금 규칙 그대로).
+     * ban=false면 다시 들어오는 것은 막지 않는다(초대 코드·바로 참가·참가 신청 모두 지금 규칙 그대로).
+     * ban=true면 차단까지 건다(T4-11): 차단 해제 전까지 초대 코드·바로 참가·참가 신청 모두 403.
      * 없는 리그 404, 리그장이 아니면 403(NOT_LEAGUE_OWNER), 리그장 자신은 400(CANNOT_KICK_OWNER, 리그 삭제만),
      * 그 회원이 멤버가 아니면 404(MEMBER_NOT_FOUND).
      */
     @Transactional
-    public void kickMember(Long userId, Long leagueId, Long targetUserId) {
+    public void kickMember(Long userId, Long leagueId, Long targetUserId, boolean ban) {
         League league = findLeague(leagueId);
         if (!league.isOwnedBy(userId)) {
             throw new BusinessException(ErrorCode.NOT_LEAGUE_OWNER);
@@ -208,6 +215,10 @@ public class LeagueService {
         LeagueUser membership = leagueUserRepository.findByLeagueIdAndUserId(leagueId, targetUserId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
         leagueUserRepository.delete(membership);
+        if (ban) {
+            leagueBanService.ban(league, membership.getUser());
+            removePendingRequest(leagueId, targetUserId);
+        }
     }
 
     /**
@@ -399,7 +410,7 @@ public class LeagueService {
     }
 
     /**
-     * 리그 삭제: 리그장만 가능. 참가 신청(T4-6) → 등록 플레이어 기록(league_players) → 참가 회원 기록(league_users) → 리그 순서로 지운다.
+     * 리그 삭제: 리그장만 가능. 차단(T4-11) → 참가 신청(T4-6) → 등록 플레이어 기록(league_players) → 참가 회원 기록(league_users) → 리그 순서로 지운다.
      * (외래 키 때문에 리그를 먼저 지우면 실패한다. Player와 랭크 기록은 다른 리그에서 쓸 수 있으므로 남긴다)
      * 리그장이 아니면 멤버든 아니든 403(NOT_LEAGUE_OWNER).
      */
@@ -410,6 +421,7 @@ public class LeagueService {
             throw new BusinessException(ErrorCode.NOT_LEAGUE_OWNER);
         }
 
+        leagueBanService.deleteAllForLeague(leagueId);
         joinRequestRepository.deleteAllByLeagueId(leagueId);
         leaguePlayerRepository.deleteAllByLeagueId(leagueId);
         leagueUserRepository.deleteAllByLeagueId(leagueId);

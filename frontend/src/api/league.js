@@ -68,8 +68,19 @@ export async function transferOwnership(leagueId, userId) {
 }
 
 /** 멤버 내보내기 (T4-7, 리그장만). 그 사람이 등록한 Riot ID는 리그에 남는다 */
-export async function kickMember(leagueId, userId) {
-  await client.delete(`/leagues/${leagueId}/members/${userId}`)
+export async function kickMember(leagueId, userId, ban = false) {
+  await client.delete(`/leagues/${leagueId}/members/${userId}`, { params: ban ? { ban: true } : undefined })
+}
+
+/** 차단 목록 (T4-11, 리그장만). 응답: [{ userId, nickname, bannedAt }] 먼저 차단한 순서 */
+export async function fetchBans(leagueId) {
+  const { data } = await client.get(`/leagues/${leagueId}/bans`)
+  return data
+}
+
+/** 차단 해제 (T4-11, 리그장만). 해제하면 다시 참가할 수 있다 */
+export async function unbanMember(leagueId, userId) {
+  await client.delete(`/leagues/${leagueId}/bans/${userId}`)
 }
 
 /** 리그 멤버 목록 (T4-6, 멤버만). 응답: [{ userId, nickname, owner, joinedAt }] 리그장이 맨 앞 */

@@ -108,11 +108,12 @@ public class LeagueController {
 
     @Operation(summary = "멤버 내보내기",
             description = "리그장만. 리그장 자신은 내보낼 수 없다(400 CANNOT_KICK_OWNER), 멤버가 아니면 404 MEMBER_NOT_FOUND. "
-                    + "그 사람이 등록한 Riot ID는 리그에 남는다.")
+                    + "그 사람이 등록한 Riot ID는 리그에 남는다. ban=true면 차단까지 걸어 해제 전까지 다시 참가할 수 없다(T4-11).")
     @DeleteMapping("/{leagueId}/members/{memberUserId}")
     public ResponseEntity<Void> kickMember(@AuthenticationPrincipal Long userId, @PathVariable Long leagueId,
-                                           @PathVariable Long memberUserId) {
-        leagueService.kickMember(userId, leagueId, memberUserId);
+                                           @PathVariable Long memberUserId,
+                                           @RequestParam(defaultValue = "false") boolean ban) {
+        leagueService.kickMember(userId, leagueId, memberUserId, ban);
         return ResponseEntity.noContent().build();
     }
 

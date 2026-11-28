@@ -46,6 +46,8 @@ class LeagueServiceJoinRaceTest {
     @Mock
     private JoinRequestRepository joinRequestRepository;
     @Mock
+    private LeagueBanService leagueBanService;
+    @Mock
     private LeaguePlayerRepository leaguePlayerRepository;
     @Mock
     private UserRepository userRepository;
@@ -57,7 +59,7 @@ class LeagueServiceJoinRaceTest {
     void uniqueViolationBecomesAlreadyJoined() {
         LeagueService leagueService =
                 new LeagueService(leagueRepository, leagueUserRepository, leaguePlayerRepository, userRepository, inviteCodeGenerator,
-                new LeagueAccessChecker(leagueRepository, leagueUserRepository), joinRequestRepository, 5);
+                new LeagueAccessChecker(leagueRepository, leagueUserRepository), joinRequestRepository, leagueBanService, 5);
         User owner = User.create("owner@example.com", "hashed", "리그장");
         given(userRepository.findById(USER_ID)).willReturn(Optional.of(User.create("member@example.com", "hashed", "멤버")));
         given(leagueRepository.findByInviteCode(INVITE_CODE)).willReturn(Optional.of(League.create("우리 리그", INVITE_CODE, owner)));

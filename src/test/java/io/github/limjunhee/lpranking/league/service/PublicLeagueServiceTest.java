@@ -321,7 +321,7 @@ class PublicLeagueServiceTest {
         leagueService.joinPublicLeague(visitor.getId(), leagueId);
         Player addedByVisitor = addPlayer(leagueId, "구경꾼친구", visitor);
 
-        leagueService.kickMember(owner.getId(), leagueId, visitor.getId());
+        leagueService.kickMember(owner.getId(), leagueId, visitor.getId(), false);
 
         assertThat(leagueUserRepository.existsByLeagueIdAndUserId(leagueId, visitor.getId())).isFalse();
         assertThat(leaguePlayerRepository.existsByLeagueIdAndPlayerId(leagueId, addedByVisitor.getId())).isTrue();
@@ -340,7 +340,7 @@ class PublicLeagueServiceTest {
         String inviteCode = leagueService.getLeague(owner.getId(), leagueId).inviteCode();
         leagueService.joinLeague(visitor.getId(), new LeagueJoinRequest(inviteCode));
 
-        leagueService.kickMember(owner.getId(), leagueId, visitor.getId());
+        leagueService.kickMember(owner.getId(), leagueId, visitor.getId(), false);
 
         assertThatThrownBy(() -> leagueService.getLeague(visitor.getId(), leagueId))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_MEMBER);
@@ -355,17 +355,17 @@ class PublicLeagueServiceTest {
         leagueService.joinPublicLeague(visitor.getId(), leagueId);
         User outsider = saveUser("outsider", "외부인");
 
-        assertThatThrownBy(() -> leagueService.kickMember(member.getId(), leagueId, visitor.getId()))
+        assertThatThrownBy(() -> leagueService.kickMember(member.getId(), leagueId, visitor.getId(), false))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
-        assertThatThrownBy(() -> leagueService.kickMember(outsider.getId(), leagueId, visitor.getId()))
+        assertThatThrownBy(() -> leagueService.kickMember(outsider.getId(), leagueId, visitor.getId(), false))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
-        assertThatThrownBy(() -> leagueService.kickMember(member.getId(), leagueId, owner.getId()))
+        assertThatThrownBy(() -> leagueService.kickMember(member.getId(), leagueId, owner.getId(), false))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
-        assertThatThrownBy(() -> leagueService.kickMember(owner.getId(), leagueId, owner.getId()))
+        assertThatThrownBy(() -> leagueService.kickMember(owner.getId(), leagueId, owner.getId(), false))
                 .extracting("errorCode").isEqualTo(ErrorCode.CANNOT_KICK_OWNER);
-        assertThatThrownBy(() -> leagueService.kickMember(owner.getId(), leagueId, outsider.getId()))
+        assertThatThrownBy(() -> leagueService.kickMember(owner.getId(), leagueId, outsider.getId(), false))
                 .extracting("errorCode").isEqualTo(ErrorCode.MEMBER_NOT_FOUND);
-        assertThatThrownBy(() -> leagueService.kickMember(owner.getId(), leagueId + 999, visitor.getId()))
+        assertThatThrownBy(() -> leagueService.kickMember(owner.getId(), leagueId + 999, visitor.getId(), false))
                 .extracting("errorCode").isEqualTo(ErrorCode.LEAGUE_NOT_FOUND);
 
         assertThat(leagueService.getMembers(owner.getId(), leagueId)).hasSize(3);
@@ -410,7 +410,7 @@ class PublicLeagueServiceTest {
 
         assertThatThrownBy(() -> leagueService.updateSettings(owner.getId(), leagueId, settings))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
-        assertThatThrownBy(() -> leagueService.kickMember(owner.getId(), leagueId, visitor.getId()))
+        assertThatThrownBy(() -> leagueService.kickMember(owner.getId(), leagueId, visitor.getId(), false))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);
         assertThatThrownBy(() -> leagueService.transferOwnership(owner.getId(), leagueId, owner.getId()))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_LEAGUE_OWNER);

@@ -44,6 +44,9 @@ public enum ErrorCode {
     // 리그장 넘기기(T4-9)
     ALREADY_OWNER(HttpStatus.BAD_REQUEST, "이미 리그장입니다. 다른 멤버를 골라 주세요."),
     TRANSFER_TARGET_LEAGUE_LIMIT(HttpStatus.BAD_REQUEST, "받는 사람이 이미 리그를 5개 가지고 있습니다."),
+    // 차단(T4-11): 차단된 사람에게는 차단 사실을 직접 말하지 않는다 (사용자 결정)
+    BANNED_FROM_LEAGUE(HttpStatus.FORBIDDEN, "이 리그에는 참가할 수 없습니다."),
+    BAN_NOT_FOUND(HttpStatus.NOT_FOUND, "차단 기록을 찾을 수 없습니다."),
 
     // 플레이어
     LEAGUE_PLAYER_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "리그에는 최대 20명까지 등록할 수 있습니다."),
