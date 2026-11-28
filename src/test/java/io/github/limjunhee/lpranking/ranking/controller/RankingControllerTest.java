@@ -48,7 +48,7 @@ import io.github.limjunhee.lpranking.user.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
 
 /**
- * 주간 랭킹(T3-1)·점수 이력(T3-2)·지난 기록(T4-13) API 테스트 (명세 §8.4). 실제 보안 필터 체인을 그대로 거치고, 응답 JSON 모양을 확인한다.
+ * 주간 랭킹(T3-1)·점수 이력(T3-2)·지난 기록(T4-13)·명예의 전당(T4-14) API 테스트 (명세 §8.4). 실제 보안 필터 체인을 그대로 거치고, 응답 JSON 모양을 확인한다.
  * 계산 규칙은 RankingServiceTest·ScoreHistoryServiceTest에서 자세히 확인한다. "지금"은 2026-11-25(수) 14:00으로 고정한다.
  */
 @SpringBootTest
@@ -274,6 +274,37 @@ class RankingControllerTest {
         mockMvc.perform(get("/api/leagues/{id}/weekly-results", leagueId).cookie(outsiderCookie))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/leagues/{id}/weekly-results", leagueId))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("명예의 전당 (T4-14): 기록이 없으면 빈 목록 200, 있으면 우승 횟수·최고·주별 1위, 멤버가 아니면 403, 로그인 안 하면 401")
+    void hallOfFame() throws Exception {
+        mockMvc.perform(get("/api/leagues/{id}/hall-of-fame", leagueId).cookie(ownerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.champions.length()").value(0))
+                .andExpect(jsonPath("$.weeks.length()").value(0))
+                .andExpect(jsonPath("$.best").doesNotExist());
+
+        Player faker = addPlayer("Hide on bush");
+        WeeklyResult result = weeklyResultRepository.save(WeeklyResult.of(
+                leagueRepository.findById(leagueId).orElseThrow(), LocalDateTime.of(2026, 11, 16, 0, 0), RankingMode.WEEKLY_GAIN));
+        weeklyResultEntryRepository.save(WeeklyResultEntry.of(result, 1, faker, new RankingEntryResponse(
+                1, faker.getId(), "Hide on bush#KR1", "리그장", RankingStatus.RANKED, "골드 1 50LP",
+                Tier.GOLD, Division.I, 50, 1550, 30)));
+
+        mockMvc.perform(get("/api/leagues/{id}/hall-of-fame", leagueId).cookie(ownerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.champions[0].riotId").value("Hide on bush#KR1"))
+                .andExpect(jsonPath("$.champions[0].wins").value(1))
+                .andExpect(jsonPath("$.champions[0].bestDelta").value(30))
+                .andExpect(jsonPath("$.best.weeklyDelta").value(30))
+                .andExpect(jsonPath("$.best.weekStart").value("2026-11-16"))
+                .andExpect(jsonPath("$.weeks[0].weekEnd").value("2026-11-22"))
+                .andExpect(jsonPath("$.weeks[0].winners[0].riotId").value("Hide on bush#KR1"));
+        mockMvc.perform(get("/api/leagues/{id}/hall-of-fame", leagueId).cookie(outsiderCookie))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/leagues/{id}/hall-of-fame", leagueId))
                 .andExpect(status().isUnauthorized());
     }
 }

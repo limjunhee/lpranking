@@ -9,9 +9,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.limjunhee.lpranking.ranking.dto.HallOfFameResponse;
 import io.github.limjunhee.lpranking.ranking.dto.RankingResponse;
 import io.github.limjunhee.lpranking.ranking.dto.ScoreHistoryResponse;
 import io.github.limjunhee.lpranking.ranking.dto.WeeklyResultResponse;
+import io.github.limjunhee.lpranking.ranking.service.HallOfFameService;
 import io.github.limjunhee.lpranking.ranking.service.RankingService;
 import io.github.limjunhee.lpranking.ranking.service.ScoreHistoryService;
 import io.github.limjunhee.lpranking.ranking.service.WeeklyResultService;
@@ -24,7 +26,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * 랭킹 API (명세 §8.4): 주간 랭킹(T3-1), 점수 이력(T3-2). 로그인이 필요하고, 권한은 서비스가 확인한다.
  */
-@Tag(name = "랭킹", description = "리그 주간 랭킹, 플레이어 점수 이력, 지난 기록(T4-13)")
+@Tag(name = "랭킹", description = "리그 주간 랭킹, 플레이어 점수 이력, 지난 기록(T4-13), 명예의 전당(T4-14)")
 @RestController
 @RequiredArgsConstructor
 public class RankingController {
@@ -32,6 +34,7 @@ public class RankingController {
     private final RankingService rankingService;
     private final ScoreHistoryService scoreHistoryService;
     private final WeeklyResultService weeklyResultService;
+    private final HallOfFameService hallOfFameService;
 
     @Operation(summary = "주간 랭킹",
             description = "이번 주 월요일 00:00(한국 시간) 이후 점수 상승량 순위. 리그 멤버만 볼 수 있다. "
@@ -68,5 +71,13 @@ public class RankingController {
             @PathVariable Long leagueId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate weekStart) {
         return weeklyResultService.getResult(userId, leagueId, weekStart);
+    }
+
+    @Operation(summary = "명예의 전당",
+            description = "T4-14. 확정된 주 결과에서 주간 상승량 1위(상승량 > 0, 공동 우승 포함)의 우승 횟수 순위·역대 최고·주별 우승 기록. "
+                    + "기록이 없으면 빈 목록. 이번 주 랭킹과 같은 사람이 볼 수 있다.")
+    @GetMapping("/api/leagues/{leagueId}/hall-of-fame")
+    public HallOfFameResponse getHallOfFame(@AuthenticationPrincipal Long userId, @PathVariable Long leagueId) {
+        return hallOfFameService.getHallOfFame(userId, leagueId);
     }
 }

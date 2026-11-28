@@ -17,6 +17,7 @@ import { fetchRanking } from '../api/ranking.js'
 import AddPlayerForm from '../components/AddPlayerForm.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import ErrorAlert from '../components/ErrorAlert.jsx'
+import HallOfFameView from '../components/HallOfFameView.jsx'
 import InviteCodeBox from '../components/InviteCodeBox.jsx'
 import LeagueBadges from '../components/LeagueBadges.jsx'
 import LeagueSettingsModal from '../components/LeagueSettingsModal.jsx'
@@ -43,7 +44,8 @@ import { formatDateTime, formatWeekStart, objectParticle } from '../format.js'
  * - 멤버가 아니면(403) 또는 없는 리그면(404) 그 메시지와 "내 리그로" 링크만 보여 준다.
  *   화면 이동(RequireAuth)은 로그인만 보고, 실제 권한은 백엔드가 판단한다 (명세 §9.2)
  * - 랭킹 표의 줄을 누르면 그 플레이어의 점수 이력 그래프 모달(T3-7)
- * - 순위표 위 [이번 주] [지난 기록] 탭(T4-13). 지난 기록은 확정된 주 결과를 ◀ ▶로 넘겨 본다(WeeklyResultView)
+ * - 순위표 위 [이번 주] [지난 기록] [명예의 전당] 탭(T4-13·T4-14). 지난 기록은 확정된 주 결과를 ◀ ▶로 넘겨 보고(WeeklyResultView),
+ *   명예의 전당은 주간 상승량 1위 기록(HallOfFameView)
  * - 자동 새로고침은 하지 않는다. 화면을 열 때와 등록·삭제 직후에만 불러온다 (수집이 5분마다라 이득이 작음)
  */
 export default function LeagueDetailPage() {
@@ -67,7 +69,7 @@ export default function LeagueDetailPage() {
   const [regenerateOpen, setRegenerateOpen] = useState(false)
   // 이력 그래프를 보고 있는 플레이어 (랭킹 표의 한 줄). null이면 모달 닫힘
   const [selectedPlayer, setSelectedPlayer] = useState(null)
-  // 순위표 탭 (T4-13): 'current' 이번 주 | 'past' 지난 기록
+  // 순위표 탭 (T4-13·T4-14): 'current' 이번 주 | 'past' 지난 기록 | 'fame' 명예의 전당
   const [rankingView, setRankingView] = useState('current')
   // 모달이 Esc 처리를 매번 다시 걸지 않도록 같은 함수를 유지한다
   const closeHistory = useCallback(() => setSelectedPlayer(null), [])
@@ -371,12 +373,15 @@ export default function LeagueDetailPage() {
 
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">
-          {rankingView === 'current' ? rankingModeLabel(ranking.rankingMode) : '지난 기록'}
+          {rankingView === 'current' && rankingModeLabel(ranking.rankingMode)}
+          {rankingView === 'past' && '지난 기록'}
+          {rankingView === 'fame' && '명예의 전당'}
         </h2>
         <div role="tablist" aria-label="순위표" className="inline-flex rounded-md border border-gray-300 bg-white p-0.5 text-xs">
           {[
             ['current', '이번 주'],
             ['past', '지난 기록'],
+            ['fame', '명예의 전당'],
           ].map(([value, label]) => (
             <button
               key={value}
@@ -406,9 +411,13 @@ export default function LeagueDetailPage() {
             onSelect={setSelectedPlayer}
           />
         </div>
-      ) : (
+      ) : rankingView === 'past' ? (
         <div className="mb-8">
           <WeeklyResultView leagueId={leagueId} />
+        </div>
+      ) : (
+        <div className="mb-8">
+          <HallOfFameView leagueId={leagueId} />
         </div>
       )}
 

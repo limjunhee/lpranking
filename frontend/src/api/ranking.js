@@ -32,3 +32,12 @@ export async function fetchWeeklyResult(leagueId, weekStart) {
   })
   return data
 }
+
+/**
+ * 명예의 전당 (T4-14). 응답: { champions: [{ playerId, riotId, wins, bestDelta }], best: { weekStart, weekEnd, riotId, weeklyDelta } | null,
+ * weeks: [{ weekStart, weekEnd, winners: [{ playerId, riotId, weeklyDelta }] }] } — weeks는 최근 주부터, winners가 비면 우승자 없음
+ */
+export async function fetchHallOfFame(leagueId) {
+  const { data } = await client.get(`/leagues/${leagueId}/hall-of-fame`)
+  return data
+}
