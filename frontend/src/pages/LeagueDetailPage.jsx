@@ -392,8 +392,6 @@ export default function LeagueDetailPage() {
           <MemberCard
             leagueId={leagueId}
             isOwner={league.isOwner}
-            visibility={league.visibility}
-            joinPolicy={league.joinPolicy}
             onChanged={load}
             onKicked={handleKicked}
             onTransferred={handleTransferred}

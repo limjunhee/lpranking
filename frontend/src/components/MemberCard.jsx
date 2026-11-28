@@ -22,7 +22,7 @@ import ErrorAlert from './ErrorAlert.jsx'
  * - 승인·거절하면 목록을 다시 불러오고 onChanged()로 상세(멤버 수 등)도 다시 불러오게 한다
  * - 오류는 카드 안에 보여 준다 (승인·거절은 카드 안에서 일어나는 일이라)
  * - 리그장에게만: 리그장이 아닌 멤버 줄마다 "내보내기"(T4-7) → 경고 창 → 성공하면 onKicked(닉네임)
- *   다시 들어오는 것은 막지 않으므로, 경고 창에 이 리그의 참가 방식대로 다시 들어오는 방법을 적어 둔다
+ *   차단에 체크했을 때만 차단 안내 문장을 덧붙인다(체크 안 하면 재참가 안내는 넣지 않음, 사용자 요청)
  * - 리그장에게만: "넘기기"(T4-9) → 경고 창 → 성공하면 onTransferred(닉네임). 부른 쪽이 상세를 다시 불러오면
  *   isOwner가 false가 되어 이 카드도 일반 멤버 화면(버튼·신청 목록 없음)으로 다시 불러온다
  * - 멤버 줄은 좁은 화면에서 버튼이 닉네임 아래로 내려가도록 줄바꿈을 허용한다
@@ -32,8 +32,6 @@ import ErrorAlert from './ErrorAlert.jsx'
 export default function MemberCard({
   leagueId,
   isOwner,
-  visibility,
-  joinPolicy,
   onChanged,
   onKicked,
   onTransferred,
@@ -123,14 +121,6 @@ export default function MemberCard({
     setTransferTarget(null)
     onTransferred?.(target.nickname)
   }
-
-  // 내보낸 사람이 다시 들어올 수 있는 방법 (다시 들어오는 것은 막지 않는다)
-  const rejoinNote =
-    visibility !== 'PUBLIC'
-      ? '초대 코드를 알고 있으면 다시 들어올 수 있습니다.'
-      : joinPolicy === 'APPROVAL'
-        ? '다시 들어오려면 참가 신청을 하고 승인을 받아야 합니다.'
-        : '공개 리그라 다시 참가할 수 있습니다.'
 
   return (
     <section aria-labelledby="member-card-title" className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
@@ -258,7 +248,7 @@ export default function MemberCard({
           <p className="mb-2 font-semibold break-all">{kickTarget.nickname}</p>
           <p className="mb-3">
             이 사람의 내 리그 목록에서 이 리그가 사라집니다. 이 사람이 등록한 Riot ID는 리그에 남습니다.{' '}
-            {banOnKick ? '차단된 유저는 차단 해제 전까지 다시 이 리그에 참여할 수 없습니다.' : rejoinNote}
+            {banOnKick && '차단된 유저는 차단 해제 전까지 다시 이 리그에 참여할 수 없습니다.'}
           </p>
           <label className="flex items-center gap-2 text-sm text-gray-800">
             <input
