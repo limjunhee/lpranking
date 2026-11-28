@@ -20,6 +20,7 @@
 - 5분마다 솔로랭크 자동 수집, 값이 바뀔 때만 기록
 - 주간 랭킹: 월요일 00:00(한국 시간) 기준 점수 상승량 순위 (티어 랭킹 리그는 현재 티어 순서, 상승량도 함께 표시)
 - **지난 기록**: 매주 월요일 00:05에 지난주 순위표를 확정해 저장하고, 순위표 위 [이번 주] [지난 기록] 탭에서 주별로 넘겨 봄 (서버가 꺼져 있던 주는 켤 때 채움)
+- **명예의 전당**: 주간 상승량 1위(상승량이 0보다 클 때, 공동 우승 포함)의 우승 횟수 순위, 역대 최고 상승, 주별 우승 기록
 - 플레이어별 점수 이력 그래프 (1일 / 7일 / 30일)
 - 매일 04:00 닉네임(Riot ID) 동기화
 
@@ -114,6 +115,7 @@ io.github.limjunhee.lpranking
 | POST | `/api/leagues/{leagueId}/players` | Riot ID 등록 |
 | DELETE | `/api/leagues/{leagueId}/players/{playerId}` | 플레이어 해제 (리그장만) |
 | GET | `/api/leagues/{leagueId}/ranking` | 주간 랭킹 |
+| GET | `/api/leagues/{leagueId}/hall-of-fame` | 명예의 전당: 우승 횟수·역대 최고·주별 1위 (확정된 주 결과에서 계산) |
 | GET | `/api/leagues/{leagueId}/weekly-results?weekStart=` | 지난 기록: 확정된 한 주의 순위표 (없으면 가장 최근 주, 앞·뒤 주 날짜 포함) |
 | GET | `/api/leagues/{leagueId}/players/{playerId}/history?days=7` | 점수 이력 (1~90일) |
 
@@ -201,7 +203,7 @@ LP만 비교하지 않는 이유는 한 판 이기고 한 판 지면 LP가 같�
 
 ## 테스트
 
-- 백엔드 테스트 293개 (`.\gradlew test`)
+- 백엔드 테스트 299개 (`.\gradlew test`)
 - **GitHub Actions CI**: `main`에 푸시하거나 PR을 열면 테스트와 화면 빌드를 자동으로 돌립니다(`.github/workflows/ci.yml`). 테스트 DB(MySQL 8.4)는 실행마다 새로 띄우고 비밀번호도 그때 무작위로 만들어, 저장소에 비밀값이 없습니다. 배포는 아직 손으로 합니다.
 - **실제 Riot API는 호출하지 않습니다.** `MockRestServiceServer`로 응답(200, 404, 429 + `Retry-After`, 500 등)을 흉내 내고, 대기는 가짜 `Sleeper`로 바꿔 테스트가 실제로 기다리지 않게 했습니다.
 - 수집기·PUUID 재조회·닉네임 동기화처럼 Riot을 부르는 기능은 **설정이 켜져 있을 때만 빈이 만들어지게**(`@ConditionalOnProperty`) 해서, 테스트 중에 외부 호출이 일어날 수 없게 했습니다.
