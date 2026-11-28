@@ -20,7 +20,7 @@ class RankCollectSchedulerConditionTest {
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
             .withBean(LeaguePlayerRepository.class, () -> mock(LeaguePlayerRepository.class))
             .withBean(RankCollectService.class, () -> mock(RankCollectService.class))
-            .withPropertyValues("lpranking.collector.interval-ms=600000", "lpranking.collector.request-delay-ms=1300")
+            .withPropertyValues("lpranking.collector.interval-ms=300000", "lpranking.collector.request-delay-ms=1300")
             .withUserConfiguration(RankCollectScheduler.class);
 
     @Test
@@ -31,7 +31,7 @@ class RankCollectSchedulerConditionTest {
     }
 
     @Test
-    @DisplayName("false이거나 설정이 없으면 스케줄러 자체가 없다 (10분마다 깨어나지도 않음)")
+    @DisplayName("false이거나 설정이 없으면 스케줄러 자체가 없다 (5분마다 깨어나지도 않음)")
     void disabled() {
         contextRunner.withPropertyValues("lpranking.collector.enabled=false")
                 .run(context -> assertThat(context).doesNotHaveBean(RankCollectScheduler.class));

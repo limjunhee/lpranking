@@ -19,8 +19,8 @@ import lombok.extern.slf4j.Slf4j;
  * 랭크 수집 스케줄러 (명세 §7.3). 리그에 등록된 플레이어 전원을 한 바퀴씩 수집한다.
  *
  * - lpranking.collector.enabled=true일 때만 이 빈이 만들어진다(@ConditionalOnProperty).
- *   꺼져 있으면 @Scheduled 메서드 자체가 없어서 10분마다 깨어나지도 않는다. 테스트·개발 중에는 꺼 둔다.
- * - fixedDelay: 앞 바퀴가 "끝나고 나서" 10분 뒤에 다음 바퀴를 시작한다. 두 바퀴가 겹쳐 Riot 호출 한도를
+ *   꺼져 있으면 @Scheduled 메서드 자체가 없어서 5분마다 깨어나지도 않는다. 테스트·개발 중에는 꺼 둔다.
+ * - fixedDelay: 앞 바퀴가 "끝나고 나서" interval-ms(기본 5분, T4-8) 뒤에 다음 바퀴를 시작한다. 두 바퀴가 겹쳐 Riot 호출 한도를
  *   나눠 쓰는 일이 없다 (fixedRate는 시작 시각 기준이라 앞 바퀴가 길어지면 겹칠 수 있다).
  *   initialDelay가 없으므로 서버를 켜자마자 첫 바퀴를 돈다.
  * - 플레이어 사이에 request-delay-ms(1.3초)씩 쉰다. 1.3초 간격이면 2분에 약 92회로 Riot 한도(2분당 100회) 안이다.

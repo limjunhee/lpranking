@@ -41,7 +41,7 @@ import { formatDateTime, formatWeekStart, objectParticle } from '../format.js'
  * - 멤버가 아니면(403) 또는 없는 리그면(404) 그 메시지와 "내 리그로" 링크만 보여 준다.
  *   화면 이동(RequireAuth)은 로그인만 보고, 실제 권한은 백엔드가 판단한다 (명세 §9.2)
  * - 랭킹 표의 줄을 누르면 그 플레이어의 점수 이력 그래프 모달(T3-7)
- * - 자동 새로고침은 하지 않는다. 화면을 열 때와 등록·삭제 직후에만 불러온다 (수집이 10분마다라 이득이 작음)
+ * - 자동 새로고침은 하지 않는다. 화면을 열 때와 등록·삭제 직후에만 불러온다 (수집이 5분마다라 이득이 작음)
  */
 export default function LeagueDetailPage() {
   const { leagueId } = useParams()
@@ -96,7 +96,7 @@ export default function LeagueDetailPage() {
     showSuccess(
       <>
         <strong className="break-all">{registered.riotId}</strong>
-        {objectParticle(registered.riotId)} 등록했습니다. 랭크가 보이지 않을 경우 잠시 후에 표시됩니다. (최대 10분)
+        {objectParticle(registered.riotId)} 등록했습니다. 랭크가 보이지 않을 경우 잠시 후에 표시됩니다. (최대 5분)
       </>,
     )
     load()

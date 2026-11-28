@@ -34,7 +34,7 @@ import lombok.extern.slf4j.Slf4j;
  * - 실행 시각: lpranking.riot-id-sync.cron (환경 변수 RIOT_ID_SYNC_CRON, 기본 매일 04:00 한국 시간).
  *   서버를 켤 때는 실행하지 않는다. 로컬에서 확인할 때는 RIOT_ID_SYNC_CRON을 몇 분 뒤 시각으로 바꿔 실행한다.
  * - 수집기와 동시에 돌지 않는다: Spring Boot의 기본 스케줄러는 실행 스레드가 하나라서(spring.task.scheduling.pool.size=1),
- *   10분 수집이 돌고 있으면 끝난 뒤에 실행된다. 그래서 Riot 호출 한도를 나눠 쓰지 않는다. 하루 호출 수 = 플레이어 수.
+ *   5분 수집이 돌고 있으면 끝난 뒤에 실행된다. 그래서 Riot 호출 한도를 나눠 쓰지 않는다. 하루 호출 수 = 플레이어 수.
  * - 반복 규칙(명세 §3): 플레이어 사이 1.3초, 한 명 실패해도 다음 진행, API 키가 거부되면 바로 멈춤, 끝나면 요약 로그.
  * - Riot 호출(BACKGROUND)은 트랜잭션 밖, 이름 저장만 플레이어마다 짧은 트랜잭션.
  */
