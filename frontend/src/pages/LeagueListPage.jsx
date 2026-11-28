@@ -14,7 +14,7 @@ import SuccessAlert from '../components/SuccessAlert.jsx'
  * - 위: 리그 만들기 폼, 초대 코드 참가 폼 (넓은 화면은 나란히, 좁은 화면은 위아래)
  * - 아래: 내가 참가한 리그 카드 (서버 순서 = 참가한 순서). 카드를 누르면 리그 상세
  * - 만들기·참가에 성공하면 이 화면에 머물면서 목록을 다시 불러오고 안내를 띄운다 (사용자 결정).
- *   만들었을 때는 친구에게 보낼 초대 코드를 안내에 함께 보여 준다.
+ *   만들었을 때는 "새로운 리그를 만들었습니다."만 보여 준다(초대 코드는 리그 상세에서, 사용자 요청).
  * - 두 폼의 결과(성공은 초록, 서버 오류는 빨강)는 위쪽 한 자리에 보여 준다 (사용자 결정).
  *   폼 안에 오류를 띄우면 두 카드 높이가 달라지고 성공 안내와 위치가 달라 눈이 왔다 갔다 하기 때문.
  * - 다른 화면이 넘겨준 안내(state.flash, 예: 리그 상세에서 "리그를 삭제했습니다")도 같은 자리에 보여 준다 (T3-6).
@@ -57,16 +57,9 @@ export default function LeagueListPage() {
     loadLeagues()
   }
 
-  const handleCreated = (created) => {
-    setMessage({
-      type: 'success',
-      content: (
-        <>
-          새 리그를 만들었습니다: <strong className="break-all">{created.name}</strong>. 친구에게 보낼 초대 코드:{' '}
-          <span className="font-mono font-semibold">{created.inviteCode}</span>
-        </>
-      ),
-    })
+  // 안내는 짧게 (사용자 요청): 초대 코드는 리그 상세에서 보고 복사한다
+  const handleCreated = () => {
+    setMessage({ type: 'success', content: '새로운 리그를 만들었습니다.' })
     loadLeagues()
   }
 
