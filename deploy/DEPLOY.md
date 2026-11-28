@@ -185,7 +185,7 @@ docker logs -f lpranking
 1. 로그에 `Started LprankingApplication`이 나온다. 바로 이어서 첫 수집 줄이 나온다: `랭크 수집 완료: 대상 0명 …` (운영 DB는 비어 있어서 0명이 정상).
 2. 내 PC 브라우저에서 `http://<퍼블릭 IPv4>:8080/swagger-ui/index.html`을 연다.
    - 회원가입 → 로그인 → 리그 생성 → Riot ID 등록 (운영 DB는 로컬과 별개라 처음부터 다시 등록한다).
-3. 서버에서 `docker restart lpranking` (또는 10분 기다림) → `docker logs lpranking`에 `랭크 수집 완료: 대상 N명, 저장 N, …, 실패 0`.
+3. 서버에서 `docker restart lpranking` (또는 5분 기다림) → `docker logs lpranking`에 `랭크 수집 완료: 대상 N명, 저장 N, …, 실패 0`.
 4. DB에 쌓였는지 확인한다.
 
 ```bash
@@ -432,7 +432,7 @@ docker logs -f lpranking
 | 새로고침 | 로그인 유지 (Secure 쿠키가 HTTPS로 전송됨) |
 | 리그 만들기 → 상세 → **초대 코드 복사** | 버튼이 "복사됨" (HTTPS라 이제 동작) |
 | 다른 기기(휴대폰)에서 다른 계정으로 가입 → 초대 코드로 참가 | 참가됨 |
-| Riot ID 등록 → "수집 중…" → 10분 안에 티어 | |
+| Riot ID 등록 → "수집 중…" → 5분 안에 티어 | |
 | 플레이어 줄 → 그래프 | 1/7/30일 |
 | 리그 상세에서 새로고침, `/leagues/3` 주소 직접 입력 | 화면이 그대로 뜸 (404 아님) |
 | `https://lpranking.duckdns.org/v3/api-docs` | API 문서가 나오지 않음 (Swagger 꺼짐) |
