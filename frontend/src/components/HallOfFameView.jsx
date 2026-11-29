@@ -35,14 +35,14 @@ export default function HallOfFameView({ leagueId }) {
   }, [load])
 
   if (status === 'loading') {
-    return <p className="py-6 text-center text-sm text-gray-500">불러오는 중…</p>
+    return <p className="py-6 text-center text-sm text-muted">불러오는 중…</p>
   }
   if (status === 'error') {
     return <ErrorAlert message={`명예의 전당을 불러오지 못했습니다: ${error}`} />
   }
   if (data.weeks.length === 0) {
     return (
-      <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
+      <p className="rounded-lg border border-dashed border-line-strong p-6 text-center text-sm text-muted">
         아직 기록이 없습니다. 매주 월요일에 지난주 1위가 기록됩니다.
       </p>
     )
@@ -53,22 +53,22 @@ export default function HallOfFameView({ leagueId }) {
   return (
     <div className="space-y-5">
       {data.best && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
-          <p className="text-xs font-semibold text-amber-700">역대 최고 상승</p>
+        <div className="rounded-lg border border-amber-200 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 px-4 py-3">
+          <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">역대 최고 상승</p>
           <p className="mt-1 text-sm">
-            <span className="mr-1 text-lg font-bold text-green-600">{formatDelta(data.best.weeklyDelta)}</span>
+            <span className="mr-1 text-lg font-bold text-green-600 dark:text-green-400">{formatDelta(data.best.weeklyDelta)}</span>
             <strong className="break-all">{data.best.riotId}</strong>
           </p>
-          <p className="text-xs text-gray-500">{period(data.best.weekStart, data.best.weekEnd)}</p>
+          <p className="text-xs text-muted">{period(data.best.weekStart, data.best.weekEnd)}</p>
         </div>
       )}
 
       <section aria-labelledby="hall-champions">
         <h3 id="hall-champions" className="mb-1 text-sm font-semibold">우승 횟수</h3>
         {data.champions.length === 0 ? (
-          <p className="text-sm text-gray-500">아직 우승자가 없습니다.</p>
+          <p className="text-sm text-muted">아직 우승자가 없습니다.</p>
         ) : (
-          <ol className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white shadow-sm">
+          <ol className="divide-y divide-line-soft rounded-lg border border-line bg-surface shadow-sm">
             {data.champions.map((champion, index) => (
               <li key={champion.playerId} className="flex items-center gap-3 px-3 py-2 text-sm">
                 <span className="w-6 shrink-0 text-center font-semibold" aria-label={`${index + 1}위`}>
@@ -77,7 +77,7 @@ export default function HallOfFameView({ leagueId }) {
                 <span className="min-w-0 flex-1 break-words">{champion.riotId}</span>
                 <span className="shrink-0 text-right whitespace-nowrap">
                   <strong>{champion.wins}회</strong>
-                  <span className="ml-2 text-xs text-gray-500">최고 {formatDelta(champion.bestDelta)}</span>
+                  <span className="ml-2 text-xs text-muted">최고 {formatDelta(champion.bestDelta)}</span>
                 </span>
               </li>
             ))}
@@ -87,22 +87,22 @@ export default function HallOfFameView({ leagueId }) {
 
       <section aria-labelledby="hall-weeks">
         <h3 id="hall-weeks" className="mb-1 text-sm font-semibold">주간 우승 기록</h3>
-        <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white shadow-sm">
+        <ul className="divide-y divide-line-soft rounded-lg border border-line bg-surface shadow-sm">
           {data.weeks.map((week) => (
             <li key={week.weekStart} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-3 py-2 text-sm">
-              <span className="text-xs whitespace-nowrap text-gray-500">{period(week.weekStart, week.weekEnd)}</span>
+              <span className="text-xs whitespace-nowrap text-muted">{period(week.weekStart, week.weekEnd)}</span>
               {week.winners.length === 0 ? (
-                <span className="text-gray-400">우승자 없음</span>
+                <span className="text-subtle">우승자 없음</span>
               ) : (
                 <span className="text-right">
                   {week.winners.map((winner, index) => (
                     <span key={winner.playerId}>
-                      {index > 0 && <span className="text-gray-400"> · </span>}
+                      {index > 0 && <span className="text-subtle"> · </span>}
                       <span className="break-all">{winner.riotId}</span>
-                      <span className="ml-1 font-semibold text-green-600">{formatDelta(winner.weeklyDelta)}</span>
+                      <span className="ml-1 font-semibold text-green-600 dark:text-green-400">{formatDelta(winner.weeklyDelta)}</span>
                     </span>
                   ))}
-                  {week.winners.length > 1 && <span className="ml-1 text-xs text-gray-500">(공동)</span>}
+                  {week.winners.length > 1 && <span className="ml-1 text-xs text-muted">(공동)</span>}
                 </span>
               )}
             </li>

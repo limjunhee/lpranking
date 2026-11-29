@@ -14,21 +14,21 @@ export default function LeagueCard({ league }) {
   return (
     <Link
       to={`/leagues/${league.id}`}
-      className="block rounded-lg border border-gray-200 bg-white p-4 shadow-sm transition hover:border-blue-300 hover:shadow"
+      className="block rounded-lg border border-line bg-surface p-4 shadow-sm transition hover:border-blue-300 dark:hover:border-blue-400/50 hover:shadow"
     >
       <h3 className="mb-1 font-semibold break-words break-keep">{league.name}</h3>
       <div className="mb-2 flex flex-wrap gap-1">
         {league.isOwner && league.pendingRequestCount > 0 && (
-          <span className="shrink-0 rounded bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+          <span className="shrink-0 rounded bg-red-100 dark:bg-red-400/15 px-2 py-0.5 text-xs font-medium text-red-700 dark:text-red-300">
             참가 신청 {league.pendingRequestCount}
           </span>
         )}
         {league.isOwner && (
-          <span className="shrink-0 rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">리그장</span>
+          <span className="shrink-0 rounded bg-blue-100 dark:bg-blue-400/15 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">리그장</span>
         )}
         <LeagueBadges rankingMode={league.rankingMode} visibility={league.visibility} joinPolicy={league.joinPolicy} />
       </div>
-      <p className="text-sm text-gray-500">
+      <p className="text-sm text-muted">
         멤버 {league.memberCount}명 · 플레이어 {league.playerCount}/{MAX_PLAYERS_PER_LEAGUE}명
       </p>
     </Link>

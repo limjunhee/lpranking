@@ -12,20 +12,20 @@ export default function LeagueBadges({ rankingMode, visibility, joinPolicy, publ
   return (
     <>
       {rankingMode === 'TIER' && (
-        <span className="shrink-0 rounded bg-purple-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-purple-700">
+        <span className="shrink-0 rounded bg-purple-100 dark:bg-purple-400/15 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-purple-700 dark:text-purple-300">
           {rankingModeLabel('TIER')}
         </span>
       )}
       {rankingMode === 'WEEKLY_GAIN' && (
-        <span className="shrink-0 rounded bg-orange-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-orange-700">
+        <span className="shrink-0 rounded bg-orange-100 dark:bg-orange-400/15 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-orange-700 dark:text-orange-300">
           {rankingModeLabel('WEEKLY_GAIN')}
         </span>
       )}
       {isPublic && joinPolicy === 'APPROVAL' && (
-        <span className="shrink-0 rounded bg-sky-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-sky-700">승인 후 참가</span>
+        <span className="shrink-0 rounded bg-sky-100 dark:bg-sky-400/15 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-sky-700 dark:text-sky-300">승인 후 참가</span>
       )}
       {visibility === 'PUBLIC' && (
-        <span className="shrink-0 rounded bg-green-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-green-700">공개</span>
+        <span className="shrink-0 rounded bg-green-100 dark:bg-green-400/15 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-green-700 dark:text-green-300">공개</span>
       )}
     </>
   )

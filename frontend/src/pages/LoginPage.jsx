@@ -68,7 +68,7 @@ export default function LoginPage() {
   return (
     <AuthCard title="로그인">
       {notice && (
-        <div className="mb-4 rounded border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-700">{notice}</div>
+        <div className="mb-4 rounded border border-blue-200 dark:border-blue-400/30 bg-blue-50 dark:bg-blue-400/10 px-3 py-2 text-sm text-blue-700 dark:text-blue-300">{notice}</div>
       )}
       <ErrorAlert message={serverError} />
       <form onSubmit={handleSubmit} noValidate>
@@ -94,11 +94,11 @@ export default function LoginPage() {
           로그인
         </SubmitButton>
       </form>
-      <p className="mt-4 text-center text-sm text-gray-600">
+      <p className="mt-4 text-center text-sm text-fg-soft">
         계정이 없나요?{' '}
         {/* 원래 가려던 주소(state.from)를 회원가입 화면에도 넘겨서, 가입 후에도 그리로 가게 한다 */}
         <Link to="/signup" state={location.state?.from ? { from: location.state.from } : undefined}
-          className="text-blue-600 hover:underline">
+          className="text-blue-600 dark:text-blue-400 hover:underline">
           회원가입
         </Link>
       </p>

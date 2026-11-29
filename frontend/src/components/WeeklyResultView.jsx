@@ -42,11 +42,11 @@ export default function WeeklyResultView({ leagueId }) {
   }, [load])
 
   if (status === 'loading' && !result) {
-    return <p className="py-6 text-center text-sm text-gray-500">불러오는 중…</p>
+    return <p className="py-6 text-center text-sm text-muted">불러오는 중…</p>
   }
   if (status === 'empty') {
     return (
-      <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
+      <p className="rounded-lg border border-dashed border-line-strong p-6 text-center text-sm text-muted">
         아직 확정된 지난 기록이 없습니다. 매주 월요일에 지난주 결과가 확정됩니다.
       </p>
     )
@@ -55,7 +55,7 @@ export default function WeeklyResultView({ leagueId }) {
     return <ErrorAlert message={`지난 기록을 불러오지 못했습니다: ${error}`} />
   }
 
-  const navButton = 'rounded border border-gray-300 px-2 py-1 text-xs whitespace-nowrap hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent'
+  const navButton = 'rounded border border-line-strong px-2 py-1 text-xs whitespace-nowrap hover:bg-surface-strong disabled:opacity-40 disabled:hover:bg-transparent'
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -67,8 +67,8 @@ export default function WeeklyResultView({ leagueId }) {
         >
           ◀ 이전 주
         </button>
-        <p className="text-center text-xs text-gray-600" aria-live="polite">
-          <span className="font-semibold text-gray-800">
+        <p className="text-center text-xs text-fg-soft" aria-live="polite">
+          <span className="font-semibold text-fg">
             {formatWeekStart(result.weekStart)} ~ {formatWeekStart(result.weekEnd)}
           </span>
           <span className="block sm:inline sm:before:content-['_·_']">{rankingModeLabel(result.rankingMode)}</span>

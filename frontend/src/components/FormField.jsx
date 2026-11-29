@@ -16,12 +16,12 @@ export default function FormField({ id, label, error, className = '', ...inputPr
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         className={`w-full rounded border px-3 py-2 text-sm outline-none focus:ring-2 ${
-          error ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-blue-200'
+          error ? 'border-red-400 dark:border-red-400/50 focus:ring-red-200 dark:focus:ring-red-400/40' : 'border-line-strong focus:ring-blue-200 dark:focus:ring-blue-400/40'
         } ${className}`}
         {...inputProps}
       />
       {error && (
-        <p id={errorId} className="mt-1 text-xs text-red-600">
+        <p id={errorId} className="mt-1 text-xs text-red-600 dark:text-red-400">
           {error}
         </p>
       )}

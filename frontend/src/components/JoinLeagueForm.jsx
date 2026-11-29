@@ -43,9 +43,9 @@ export default function JoinLeagueForm({ onJoined, onError, onSubmitStart }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col rounded-lg border border-line bg-surface p-4 shadow-sm">
       <h2 className="mb-1 font-semibold">초대 코드로 참가</h2>
-      <p className="mb-3 text-xs text-gray-500">친구에게 받은 8자리 코드를 입력하세요</p>
+      <p className="mb-3 text-xs text-muted">친구에게 받은 8자리 코드를 입력하세요</p>
       {/* 입력 칸과 버튼을 카드 아래쪽에 붙여서 왼쪽 "리그 찾기·만들기" 카드의 두 버튼과 높이를 맞춘다 (사용자 요청).
           "초대 코드" 글자는 화면에서 숨기고 화면 낭독기에만 읽힌다 */}
       <div className="mt-auto">
@@ -63,11 +63,11 @@ export default function JoinLeagueForm({ onJoined, onError, onSubmitStart }) {
           aria-invalid={fieldError ? true : undefined}
           aria-describedby={fieldError ? 'inviteCode-error' : undefined}
           className={`mb-2 w-full rounded border px-4 py-2 font-mono text-sm uppercase outline-none focus:ring-2 ${
-            fieldError ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-blue-200'
+            fieldError ? 'border-red-400 dark:border-red-400/50 focus:ring-red-200 dark:focus:ring-red-400/40' : 'border-line-strong focus:ring-blue-200 dark:focus:ring-blue-400/40'
           }`}
         />
         {fieldError && (
-          <p id="inviteCode-error" className="-mt-1 mb-2 text-xs text-red-600">
+          <p id="inviteCode-error" className="-mt-1 mb-2 text-xs text-red-600 dark:text-red-400">
             {fieldError}
           </p>
         )}

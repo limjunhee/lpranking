@@ -100,11 +100,11 @@ export default function LeagueFindPage() {
 
   return (
     <section>
-      <Link to="/" className="text-sm text-blue-600 hover:underline">
+      <Link to="/" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
         ← 내 리그
       </Link>
       <h1 className="mt-2 mb-1 text-xl font-bold">리그 찾기</h1>
-      <p className="mb-4 text-sm text-gray-500">
+      <p className="mb-4 text-sm text-muted">
         공개된 리그를 둘러보고 바로 참가할 수 있습니다. 리그를 누르면 순위표를 먼저 볼 수 있습니다.
       </p>
 
@@ -117,7 +117,7 @@ export default function LeagueFindPage() {
           maxLength={LEAGUE_NAME_MAX}
           onChange={(event) => setInput(event.target.value)}
           placeholder="리그 이름으로 검색"
-          className="min-w-0 flex-1 rounded border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-200"
+          className="min-w-0 flex-1 rounded border border-line-strong px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-400/40"
         />
         <button type="submit" className="shrink-0 rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
           검색
@@ -127,7 +127,7 @@ export default function LeagueFindPage() {
       {message?.type === 'success' && <SuccessAlert>{message.content}</SuccessAlert>}
       {message?.type === 'error' && <ErrorAlert message={message.content} />}
 
-      {loadStatus === 'loading' && <p className="text-sm text-gray-500">불러오는 중…</p>}
+      {loadStatus === 'loading' && <p className="text-sm text-muted">불러오는 중…</p>}
       {loadStatus === 'error' && (
         <div>
           <ErrorAlert message={loadError} />
@@ -137,7 +137,7 @@ export default function LeagueFindPage() {
               setLoadStatus('loading')
               load()
             }}
-            className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-100"
+            className="rounded border border-line-strong px-3 py-1 text-sm hover:bg-surface-strong"
           >
             다시 시도
           </button>
@@ -145,7 +145,7 @@ export default function LeagueFindPage() {
       )}
 
       {loadStatus === 'ready' && leagues.length === 0 && (
-        <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
+        <p className="rounded-lg border border-dashed border-line-strong p-6 text-center text-sm text-muted">
           {query ? `"${query}"에 맞는 공개 리그가 없습니다.` : '아직 공개된 리그가 없습니다.'}
         </p>
       )}
@@ -154,7 +154,7 @@ export default function LeagueFindPage() {
         <>
           <ul className="grid gap-3 md:grid-cols-2">
             {leagues.map((league) => (
-              <li key={league.id} className="flex flex-col rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+              <li key={league.id} className="flex flex-col rounded-lg border border-line bg-surface p-4 shadow-sm">
                 {/* 배지는 이름 아래 줄에 (내 리그 카드와 같은 이유: 긴 배지가 이름을 좁히지 않게) */}
                 <Link to={`/leagues/${league.id}`} className="mb-1 font-semibold break-words break-keep hover:underline">
                   {league.name}
@@ -162,16 +162,16 @@ export default function LeagueFindPage() {
                 <div className="mb-1 flex flex-wrap gap-1">
                   <LeagueBadges rankingMode={league.rankingMode} joinPolicy={league.joinPolicy} publicOnly />
                 </div>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-muted">
                   리그장 <span className="break-keep">{league.ownerNickname}</span> · 멤버 {league.memberCount}명 · 플레이어{' '}
                   {league.playerCount}/{MAX_PLAYERS_PER_LEAGUE}명
                 </p>
-                <p className="mb-3 text-xs text-gray-400">만든 날 {formatDate(league.createdAt)}</p>
+                <p className="mb-3 text-xs text-subtle">만든 날 {formatDate(league.createdAt)}</p>
                 <div className="mt-auto">
                   {league.joined ? (
                     <Link
                       to={`/leagues/${league.id}`}
-                      className="block rounded border border-gray-300 px-3 py-1.5 text-center text-sm text-gray-600 hover:bg-gray-50"
+                      className="block rounded border border-line-strong px-3 py-1.5 text-center text-sm text-fg-soft hover:bg-surface-muted"
                     >
                       참가함 · 리그로 가기
                       <span className="sr-only">: {league.name}</span>
@@ -181,7 +181,7 @@ export default function LeagueFindPage() {
                       type="button"
                       onClick={() => handleRequest(league, true)}
                       disabled={joiningId !== null}
-                      className="w-full rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-60"
+                      className="w-full rounded border border-line-strong px-3 py-1.5 text-sm text-fg-soft hover:bg-surface-muted disabled:opacity-60"
                     >
                       {joiningId === league.id ? '취소하는 중…' : '신청 중 · 취소'}
                       <span className="sr-only">: {league.name}</span>
@@ -219,18 +219,18 @@ export default function LeagueFindPage() {
                 type="button"
                 onClick={() => setPage((current) => current - 1)}
                 disabled={page === 0}
-                className="rounded border border-gray-300 px-3 py-1 hover:bg-gray-100 disabled:opacity-40"
+                className="rounded border border-line-strong px-3 py-1 hover:bg-surface-strong disabled:opacity-40"
               >
                 이전
               </button>
-              <span className="text-gray-600">
+              <span className="text-fg-soft">
                 {page + 1} / {totalPages} 페이지
               </span>
               <button
                 type="button"
                 onClick={() => setPage((current) => current + 1)}
                 disabled={page + 1 >= totalPages}
-                className="rounded border border-gray-300 px-3 py-1 hover:bg-gray-100 disabled:opacity-40"
+                className="rounded border border-line-strong px-3 py-1 hover:bg-surface-strong disabled:opacity-40"
               >
                 다음
               </button>

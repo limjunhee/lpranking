@@ -4,6 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LPRanking</title>
+    <!--
+      다크 모드 (T4-15): 화면을 그리기 전에 테마를 정해 흰 화면이 번쩍이지 않게 한다.
+      기본은 다크, 사용자가 라이트를 골랐을 때만 라이트. 저장소를 못 읽으면 다크.
+      키 이름은 src/hooks/useTheme.jsx의 THEME_STORAGE_KEY와 같아야 한다.
+    -->
+    <script>
+      (function () {
+        var light = false
+        try {
+          light = localStorage.getItem('lpranking-theme') === 'light'
+        } catch (e) {}
+        if (!light) document.documentElement.classList.add('dark')
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -82,7 +82,7 @@ export default function PlayerHistoryModal({ leagueId, player, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 dark:bg-black/60"
       onMouseDown={(event) => {
         // 창 바깥(어두운 배경)을 누르면 닫는다. 창 안에서 시작한 드래그는 닫지 않는다
         if (event.target === event.currentTarget) {
@@ -94,25 +94,25 @@ export default function PlayerHistoryModal({ leagueId, player, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="history-title"
-        className="w-full max-w-2xl rounded-lg bg-white p-4 shadow-xl sm:p-5"
+        className="w-full max-w-2xl rounded-lg bg-surface p-4 shadow-xl sm:p-5"
       >
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <h2 id="history-title" className="font-semibold break-words">{player.riotId}</h2>
-            <p className="text-sm text-gray-500">현재 {player.tierDisplay}</p>
+            <p className="text-sm text-muted">현재 {player.tierDisplay}</p>
           </div>
           <button
             ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="rounded px-2 py-1 text-gray-500 hover:bg-gray-100"
+            className="rounded px-2 py-1 text-muted hover:bg-surface-strong"
           >
             ✕
           </button>
         </div>
 
-        <div role="group" aria-label="기간" className="mb-3 inline-flex rounded border border-gray-300 text-sm">
+        <div role="group" aria-label="기간" className="mb-3 inline-flex rounded border border-line-strong text-sm">
           {PERIODS.map((period) => (
             <button
               key={period}
@@ -120,7 +120,7 @@ export default function PlayerHistoryModal({ leagueId, player, onClose }) {
               aria-pressed={days === period}
               onClick={() => setDays(period)}
               className={`px-3 py-1 first:rounded-l last:rounded-r ${
-                days === period ? 'bg-blue-600 text-white' : 'bg-white hover:bg-gray-100'
+                days === period ? 'bg-blue-600 text-white' : 'bg-surface hover:bg-surface-strong'
               }`}
             >
               {period}일
@@ -128,13 +128,13 @@ export default function PlayerHistoryModal({ leagueId, player, onClose }) {
           ))}
         </div>
 
-        {status === 'loading' && <p className="py-16 text-center text-sm text-gray-500">불러오는 중…</p>}
+        {status === 'loading' && <p className="py-16 text-center text-sm text-muted">불러오는 중…</p>}
         {status === 'error' && <ErrorAlert message={error} />}
         {status === 'ready' && points.length === 0 && (
-          <p className="py-16 text-center text-sm text-gray-500">수집된 플레이 기록이 없습니다.</p>
+          <p className="py-16 text-center text-sm text-muted">수집된 플레이 기록이 없습니다.</p>
         )}
         {status === 'ready' && points.length > 0 && (
-          <Suspense fallback={<p className="py-16 text-center text-sm text-gray-500">그래프 불러오는 중…</p>}>
+          <Suspense fallback={<p className="py-16 text-center text-sm text-muted">그래프 불러오는 중…</p>}>
             <HistoryChart points={points} from={range.from} to={range.to} days={days} />
           </Suspense>
         )}

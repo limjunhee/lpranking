@@ -121,10 +121,10 @@ export default function SignupPage() {
           가입하기
         </SubmitButton>
       </form>
-      <p className="mt-4 text-center text-sm text-gray-600">
+      <p className="mt-4 text-center text-sm text-fg-soft">
         이미 계정이 있나요?{' '}
         <Link to="/login" state={location.state?.from ? { from: location.state.from } : undefined}
-          className="text-blue-600 hover:underline">
+          className="text-blue-600 dark:text-blue-400 hover:underline">
           로그인
         </Link>
       </p>

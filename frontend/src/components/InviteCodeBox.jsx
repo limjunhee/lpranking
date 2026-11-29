@@ -29,12 +29,12 @@ export default function InviteCodeBox({ code, onCopyFailed, onRegenerate }) {
 
   return (
     <div className="flex items-center gap-2 text-sm">
-      <span className="text-gray-500">초대 코드</span>
-      <span className="rounded bg-gray-100 px-2 py-1 font-mono font-semibold tracking-wider select-all">{code}</span>
+      <span className="text-muted">초대 코드</span>
+      <span className="rounded bg-surface-strong px-2 py-1 font-mono font-semibold tracking-wider select-all">{code}</span>
       <button
         type="button"
         onClick={handleCopy}
-        className="rounded border border-gray-300 px-2 py-1 text-xs hover:bg-gray-100"
+        className="rounded border border-line-strong px-2 py-1 text-xs hover:bg-surface-strong"
       >
         {copied ? '복사됨' : '복사'}
       </button>
@@ -42,7 +42,7 @@ export default function InviteCodeBox({ code, onCopyFailed, onRegenerate }) {
         <button
           type="button"
           onClick={onRegenerate}
-          className="rounded border border-gray-300 px-2 py-1 text-xs whitespace-nowrap hover:bg-gray-100"
+          className="rounded border border-line-strong px-2 py-1 text-xs whitespace-nowrap hover:bg-surface-strong"
         >
           새로 만들기<span className="sr-only">: 초대 코드</span>
         </button>

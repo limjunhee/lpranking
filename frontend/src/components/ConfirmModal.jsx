@@ -72,7 +72,7 @@ export default function ConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 dark:bg-black/60"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           closeRef.current()
@@ -84,10 +84,10 @@ export default function ConfirmModal({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className="w-full max-w-sm rounded-lg bg-white p-4 shadow-xl sm:p-5"
+        className="w-full max-w-sm rounded-lg bg-surface p-4 shadow-xl sm:p-5"
       >
-        <h2 id={titleId} className={`mb-2 font-semibold ${neutral ? 'text-gray-900' : 'text-red-700'}`}>{title}</h2>
-        <div id={descriptionId} className="mb-4 text-sm text-gray-700">{children}</div>
+        <h2 id={titleId} className={`mb-2 font-semibold ${neutral ? 'text-fg' : 'text-red-700 dark:text-red-300'}`}>{title}</h2>
+        <div id={descriptionId} className="mb-4 text-sm text-fg-soft">{children}</div>
         {error && <ErrorAlert message={error} />}
         <div className="flex justify-end gap-2">
           <button
@@ -95,7 +95,7 @@ export default function ConfirmModal({
             type="button"
             onClick={() => closeRef.current()}
             disabled={busy}
-            className="rounded border border-gray-300 px-4 py-2 text-sm hover:bg-gray-100 disabled:opacity-50"
+            className="rounded border border-line-strong px-4 py-2 text-sm hover:bg-surface-strong disabled:opacity-50"
           >
             {cancelLabel}
           </button>
@@ -105,7 +105,7 @@ export default function ConfirmModal({
             disabled={busy}
             className={
               neutral
-                ? 'rounded border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100 disabled:opacity-60'
+                ? 'rounded border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-fg hover:bg-surface-strong disabled:opacity-60'
                 : 'rounded bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60'
             }
           >

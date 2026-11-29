@@ -91,7 +91,7 @@ export default function LeagueListPage() {
       </div>
 
       <h2 className="mb-3 font-semibold">참가한 리그</h2>
-      {loadStatus === 'loading' && <p className="text-sm text-gray-500">불러오는 중…</p>}
+      {loadStatus === 'loading' && <p className="text-sm text-muted">불러오는 중…</p>}
 
       {loadStatus === 'error' && (
         <div>
@@ -99,7 +99,7 @@ export default function LeagueListPage() {
           <button
             type="button"
             onClick={retry}
-            className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-100"
+            className="rounded border border-line-strong px-3 py-1 text-sm hover:bg-surface-strong"
           >
             다시 시도
           </button>
@@ -107,7 +107,7 @@ export default function LeagueListPage() {
       )}
 
       {loadStatus === 'ready' && leagues.length === 0 && (
-        <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
+        <p className="rounded-lg border border-dashed border-line-strong p-6 text-center text-sm text-muted">
           아직 참가한 리그가 없습니다. 리그를 찾아 참가하거나, 새로 만들거나, 초대 코드로 참가해 보세요.
         </p>
       )}

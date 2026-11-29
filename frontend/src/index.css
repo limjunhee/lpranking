@@ -1,2 +1,82 @@
 /* Tailwind CSS (명세 §1 프론트엔드: 공식 문서의 Vite 설치 방식). 이 한 줄로 Tailwind의 모든 클래스를 쓸 수 있다 */
 @import "tailwindcss";
+
+/*
+ * 다크 모드 (T4-15). <html>에 class="dark"가 있으면 dark: 클래스가 적용된다(기기 설정이 아니라 사용자가 고른 값).
+ * 처음 그리기 전에 index.html의 짧은 스크립트가 class를 붙이므로 흰 화면이 번쩍이지 않는다. 기본은 다크.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * 공용 색(무채색): 화면들은 gray-500 같은 값 대신 이 이름을 쓴다(bg-surface, text-muted, border-line …).
+ * 라이트 값은 예전 Tailwind 회색 그대로라 라이트 모드 모습은 바뀌지 않는다. 다크 값만 아래 .dark에서 바꾼다.
+ * 색이 있는 배지·안내(파랑·빨강·초록…)는 각 화면에서 dark: 클래스로 따로 맞춘다.
+ */
+:root {
+  --page: #f9fafb;           /* 화면 바탕 (gray-50) */
+  --surface: #ffffff;        /* 카드·표·창 (white) */
+  --surface-muted: #f9fafb;  /* 표 머리, 옅은 호버 (gray-50) */
+  --surface-strong: #f3f4f6; /* 버튼 호버, 코드 칸 (gray-100) */
+  --fg: #111827;             /* 기본 글자 (gray-900) */
+  --fg-soft: #4b5563;        /* 조금 흐린 글자 (gray-600·700) */
+  --muted: #6b7280;          /* 설명 글자 (gray-500) */
+  --subtle: #9ca3af;         /* 아주 흐린 글자 (gray-400) */
+  --line: #e5e7eb;           /* 카드 테두리 (gray-200) */
+  --line-strong: #d1d5db;    /* 버튼·입력 테두리 (gray-300) */
+  --line-soft: #f3f4f6;      /* 목록 구분선 (gray-100) */
+  --inverse: #1f2937;        /* 선택된 탭 바탕 (gray-800) */
+  --on-inverse: #ffffff;     /* 선택된 탭 글자 */
+}
+
+.dark {
+  color-scheme: dark; /* 스크롤바·체크박스 같은 기본 부품도 어둡게 */
+  --page: #0b0f17;
+  --surface: #151b26;
+  --surface-muted: #1a2130;
+  --surface-strong: #232c3b;
+  --fg: #e5e7eb;
+  --fg-soft: #cbd5e1;
+  --muted: #94a3b8;
+  --subtle: #64748b;
+  --line: #273142;
+  --line-strong: #3a4558;
+  --line-soft: #1f2836;
+  --inverse: #e5e7eb;
+  --on-inverse: #0b0f17;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-strong: var(--surface-strong);
+  --color-fg: var(--fg);
+  --color-fg-soft: var(--fg-soft);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-line-soft: var(--line-soft);
+  --color-inverse: var(--inverse);
+  --color-on-inverse: var(--on-inverse);
+}
+
+@layer base {
+  body {
+    background-color: var(--page);
+    color: var(--fg);
+  }
+
+  /* 입력 칸은 브라우저 기본이 흰 바탕이라 다크에서 따로 맞춘다 */
+  input,
+  select,
+  textarea {
+    background-color: var(--surface);
+    color: var(--fg);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--subtle);
+  }
+}

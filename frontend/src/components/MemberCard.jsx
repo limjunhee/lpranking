@@ -123,28 +123,28 @@ export default function MemberCard({
   }
 
   return (
-    <section aria-labelledby="member-card-title" className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+    <section aria-labelledby="member-card-title" className="rounded-lg border border-line bg-surface p-4 shadow-sm">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 id="member-card-title" className="font-semibold">
           멤버 {status === 'ready' ? `${members.length}명` : ''}
         </h2>
         {isOwner && requests.length > 0 && (
-          <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">참가 신청 {requests.length}</span>
+          <span className="rounded bg-red-100 dark:bg-red-400/15 px-2 py-0.5 text-xs font-medium text-red-700 dark:text-red-300">참가 신청 {requests.length}</span>
         )}
       </div>
 
-      {status === 'loading' && <p className="text-sm text-gray-500">불러오는 중…</p>}
+      {status === 'loading' && <p className="text-sm text-muted">불러오는 중…</p>}
       {error && <ErrorAlert message={error} />}
 
       {status === 'ready' && isOwner && requests.length > 0 && (
         <div className="mb-4">
-          <h3 className="mb-1 text-xs font-semibold text-gray-500">참가 신청</h3>
-          <ul className="divide-y divide-gray-100 rounded border border-red-100 bg-red-50/40">
+          <h3 className="mb-1 text-xs font-semibold text-muted">참가 신청</h3>
+          <ul className="divide-y divide-line-soft rounded border border-red-100 dark:border-red-400/30 bg-red-50/40 dark:bg-red-400/5">
             {requests.map((request) => (
               <li key={request.requestId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                 <div className="min-w-0">
                   <p className="text-sm font-medium break-words break-keep">{request.nickname}</p>
-                  <p className="text-xs text-gray-400">{formatDateTime(request.requestedAt)} 신청</p>
+                  <p className="text-xs text-subtle">{formatDateTime(request.requestedAt)} 신청</p>
                 </div>
                 <div className="flex shrink-0 gap-2">
                   <button
@@ -159,7 +159,7 @@ export default function MemberCard({
                     type="button"
                     onClick={() => handle(request, 'reject')}
                     disabled={busyRequestId !== null}
-                    className="rounded border border-gray-300 px-3 py-1 text-xs text-gray-700 hover:bg-gray-100 disabled:opacity-60"
+                    className="rounded border border-line-strong px-3 py-1 text-xs text-fg-soft hover:bg-surface-strong disabled:opacity-60"
                   >
                     거절<span className="sr-only">: {request.nickname}</span>
                   </button>
@@ -172,27 +172,27 @@ export default function MemberCard({
 
       {status === 'ready' && (
         <div>
-          {isOwner && requests.length > 0 && <h3 className="mb-1 text-xs font-semibold text-gray-500">멤버</h3>}
-          <ul className="divide-y divide-gray-100">
+          {isOwner && requests.length > 0 && <h3 className="mb-1 text-xs font-semibold text-muted">멤버</h3>}
+          <ul className="divide-y divide-line-soft">
             {members.map((member) => (
               <li key={member.userId} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
                 <span className="min-w-0 text-sm break-words break-keep">{member.nickname}</span>
                 {member.owner && (
-                  <span className="shrink-0 rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">리그장</span>
+                  <span className="shrink-0 rounded bg-blue-100 dark:bg-blue-400/15 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">리그장</span>
                 )}
                 {isOwner && !member.owner && (
                   <div className="ml-auto flex shrink-0 gap-1">
                     <button
                       type="button"
                       onClick={() => setTransferTarget(member)}
-                      className="rounded border border-gray-300 px-2 py-0.5 text-xs whitespace-nowrap text-gray-600 hover:border-blue-300 hover:text-blue-700"
+                      className="rounded border border-line-strong px-2 py-0.5 text-xs whitespace-nowrap text-fg-soft hover:border-blue-300 dark:hover:border-blue-400/50 hover:text-blue-700 dark:hover:text-blue-300"
                     >
                       넘기기<span className="sr-only">: {member.nickname}에게 리그장</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => openKick(member)}
-                      className="rounded border border-gray-300 px-2 py-0.5 text-xs whitespace-nowrap text-gray-600 hover:border-red-300 hover:text-red-600"
+                      className="rounded border border-line-strong px-2 py-0.5 text-xs whitespace-nowrap text-fg-soft hover:border-red-300 dark:hover:border-red-400/50 hover:text-red-600 dark:hover:text-red-400"
                     >
                       내보내기<span className="sr-only">: {member.nickname}</span>
                     </button>
@@ -205,28 +205,28 @@ export default function MemberCard({
       )}
 
       {status === 'ready' && isOwner && bans.length > 0 && (
-        <div className="mt-3 border-t border-gray-100 pt-3">
+        <div className="mt-3 border-t border-line-soft pt-3">
           <button
             type="button"
             onClick={() => setBansOpen((open) => !open)}
             aria-expanded={bansOpen}
             aria-controls="member-card-bans"
-            className="text-xs font-semibold text-gray-500 hover:text-gray-700"
+            className="text-xs font-semibold text-muted hover:text-fg"
           >
             {bansOpen ? '▾' : '▸'} 차단 {bans.length}명
           </button>
           {bansOpen && (
-            <ul id="member-card-bans" className="mt-1 divide-y divide-gray-100">
+            <ul id="member-card-bans" className="mt-1 divide-y divide-line-soft">
               {bans.map((ban) => (
                 <li key={ban.userId} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
                   <div className="min-w-0">
                     <p className="text-sm break-words break-keep">{ban.nickname}</p>
-                    <p className="text-xs text-gray-400">{formatDate(ban.bannedAt)} 차단</p>
+                    <p className="text-xs text-subtle">{formatDate(ban.bannedAt)} 차단</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setUnbanTarget(ban)}
-                    className="ml-auto shrink-0 rounded border border-gray-300 px-2 py-0.5 text-xs whitespace-nowrap text-gray-600 hover:bg-gray-100"
+                    className="ml-auto shrink-0 rounded border border-line-strong px-2 py-0.5 text-xs whitespace-nowrap text-fg-soft hover:bg-surface-strong"
                   >
                     차단 해제<span className="sr-only">: {ban.nickname}</span>
                   </button>
@@ -250,7 +250,7 @@ export default function MemberCard({
             이 유저의 내 리그 목록에서 이 리그가 사라집니다. 이 유저가 등록한 Riot ID는 리그에 남습니다.{' '}
             {banOnKick && '차단된 유저는 차단 해제 전까지 다시 이 리그에 참여할 수 없습니다.'}
           </p>
-          <label className="flex items-center gap-2 text-sm text-gray-800">
+          <label className="flex items-center gap-2 text-sm text-fg">
             <input
               type="checkbox"
               checked={banOnKick}

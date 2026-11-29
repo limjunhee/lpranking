@@ -78,9 +78,9 @@ export default function AddPlayerForm({ leagueId, onRegistered, onError, onSubmi
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+    <form onSubmit={handleSubmit} noValidate className="rounded-lg border border-line bg-surface p-4 shadow-sm">
       <h2 className="mb-1 font-semibold">Riot ID 등록</h2>
-      <p className="mb-3 text-xs text-gray-500">
+      <p className="mb-3 text-xs text-muted">
         등록한 이후의 게임부터 반영됩니다. 랭크는 다음 수집 때(최대 5분) 표시됩니다.
       </p>
       <FormField

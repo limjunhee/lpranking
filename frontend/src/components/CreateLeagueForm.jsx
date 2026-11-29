@@ -22,16 +22,16 @@ export default function CreateLeagueForm({ ownedCount, onCreated, onSubmitStart 
   }
 
   return (
-    <div className="flex flex-col rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+    <div className="flex flex-col rounded-lg border border-line bg-surface p-4 shadow-sm">
       <h2 className="mb-1 font-semibold">리그 찾기·만들기</h2>
-      <p className="mb-3 text-xs text-gray-500">
+      <p className="mb-3 text-xs text-muted">
         공개된 리그를 찾아 참가하거나 새 리그를 만드세요. 리그는 최대 {MAX_OWNED_LEAGUES}개까지 만들 수 있습니다 (지금 {ownedCount}개)
       </p>
       {/* 버튼 두 개를 카드 아래쪽에 붙여서 옆 "초대 코드로 참가" 카드의 입력 칸·버튼과 높이를 맞춘다 (사용자 요청) */}
       <div className="mt-auto">
         <Link
           to="/leagues/find"
-          className="mb-2 block w-full rounded border border-blue-600 px-4 py-2 text-center text-sm font-medium text-blue-700 hover:bg-blue-50"
+          className="mb-2 block w-full rounded border border-blue-600 px-4 py-2 text-center text-sm font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-400/10"
         >
           리그 찾기
         </Link>

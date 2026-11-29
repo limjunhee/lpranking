@@ -3,12 +3,12 @@ import { formatDelta } from '../format.js'
 /** 상승량 색: 상승 초록, 하락 빨강, 0과 배치 전은 회색 (명세 §9.4) */
 function deltaClass(delta) {
   if (delta > 0) {
-    return 'text-green-600'
+    return 'text-green-600 dark:text-green-400'
   }
   if (delta < 0) {
-    return 'text-red-600'
+    return 'text-red-600 dark:text-red-400'
   }
-  return 'text-gray-400'
+  return 'text-subtle'
 }
 
 /**
@@ -35,16 +35,16 @@ export default function RankingTable({
 }) {
   if (rankings.length === 0) {
     return (
-      <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
+      <p className="rounded-lg border border-dashed border-line-strong p-6 text-center text-sm text-muted">
         {emptyMessage}
       </p>
     )
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+    <div className="overflow-x-auto rounded-lg border border-line bg-surface shadow-sm">
       <table className="w-full text-sm">
-        <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs whitespace-nowrap text-gray-500">
+        <thead className="border-b border-line bg-surface-muted text-left text-xs whitespace-nowrap text-muted">
           <tr>
             <th scope="col" className="px-2 py-2 sm:px-3 text-center">순위</th>
             <th scope="col" className="px-2 py-2 sm:px-3">Riot ID</th>
@@ -53,12 +53,12 @@ export default function RankingTable({
             {isOwner && <th scope="col" className="px-2 py-2 sm:px-3"><span className="sr-only">삭제</span></th>}
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100">
+        <tbody className="divide-y divide-line-soft">
           {rankings.map((entry) => (
             <tr
               key={entry.playerId}
               onClick={onSelect ? () => onSelect(entry) : undefined}
-              className={onSelect ? 'cursor-pointer hover:bg-blue-50' : ''}
+              className={onSelect ? 'cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-400/10' : ''}
             >
               <td className="px-2 py-2 sm:px-3 text-center font-semibold">{entry.rank ?? '-'}</td>
               <td className="px-2 py-2 sm:px-3 break-words">
@@ -82,10 +82,10 @@ export default function RankingTable({
                 {/* 이 플레이어를 이 리그에 등록한 회원 (T4-3). 칸을 늘리지 않으려고 Riot ID 아래 작은 글씨로 */}
                 {entry.addedByNickname && (
                   // break-keep: 좁은 화면에서 닉네임이 글자 중간("리그장친/구")에서 끊기지 않게 단어 단위로만 줄바꿈
-                  <div className="mt-0.5 text-xs break-keep text-gray-400">추가: {entry.addedByNickname}</div>
+                  <div className="mt-0.5 text-xs break-keep text-subtle">추가: {entry.addedByNickname}</div>
                 )}
               </td>
-              <td className={`px-2 py-2 sm:px-3 whitespace-nowrap ${entry.status !== 'RANKED' ? 'text-gray-400' : ''}`}>
+              <td className={`px-2 py-2 sm:px-3 whitespace-nowrap ${entry.status !== 'RANKED' ? 'text-subtle' : ''}`}>
                 {entry.tierDisplay}
               </td>
               <td className={`px-2 py-2 sm:px-3 text-right font-semibold whitespace-nowrap ${deltaClass(entry.weeklyDelta)}`}>
@@ -100,7 +100,7 @@ export default function RankingTable({
                       event.stopPropagation()
                       onRemove(entry)
                     }}
-                    className="rounded border border-gray-300 px-2 py-0.5 text-xs whitespace-nowrap text-gray-600 hover:border-red-300 hover:text-red-600"
+                    className="rounded border border-line-strong px-2 py-0.5 text-xs whitespace-nowrap text-fg-soft hover:border-red-300 dark:hover:border-red-400/50 hover:text-red-600 dark:hover:text-red-400"
                   >
                     삭제
                   </button>

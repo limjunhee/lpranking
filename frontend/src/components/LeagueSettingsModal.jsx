@@ -30,7 +30,7 @@ function OptionGroup({ legend, name, options, value, onChange }) {
             <label
               key={option.value}
               className={`flex cursor-pointer items-start gap-2 rounded border px-3 py-2 ${
-                value === option.value ? 'border-blue-400 bg-blue-50' : 'border-gray-200 hover:bg-gray-50'
+                value === option.value ? 'border-blue-400 dark:border-blue-400/50 bg-blue-50 dark:bg-blue-400/10' : 'border-line hover:bg-surface-muted'
               }`}
             >
               <input
@@ -45,7 +45,7 @@ function OptionGroup({ legend, name, options, value, onChange }) {
               />
               <span>
                 <span id={labelId} className="block text-sm font-medium">{option.label}</span>
-                <span id={descriptionId} className="block text-xs text-gray-500">{option.description}</span>
+                <span id={descriptionId} className="block text-xs text-muted">{option.description}</span>
               </span>
             </label>
           )
@@ -130,7 +130,7 @@ export default function LeagueSettingsModal({ title, submitLabel, submittingLabe
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 dark:bg-black/60"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           closeIfIdle.current()
@@ -141,7 +141,7 @@ export default function LeagueSettingsModal({ title, submitLabel, submittingLabe
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="max-h-full w-full max-w-md overflow-y-auto rounded-lg bg-white p-4 shadow-xl sm:p-5"
+        className="max-h-full w-full max-w-md overflow-y-auto rounded-lg bg-surface p-4 shadow-xl sm:p-5"
       >
         <div className="mb-3 flex items-start justify-between gap-3">
           <h2 id={titleId} className="font-semibold">{title}</h2>
@@ -149,7 +149,7 @@ export default function LeagueSettingsModal({ title, submitLabel, submittingLabe
             type="button"
             onClick={() => closeIfIdle.current()}
             aria-label="닫기"
-            className="rounded px-2 py-1 text-gray-500 hover:bg-gray-100"
+            className="rounded px-2 py-1 text-muted hover:bg-surface-strong"
           >
             ✕
           </button>
@@ -175,7 +175,7 @@ export default function LeagueSettingsModal({ title, submitLabel, submittingLabe
             <OptionGroup legend="참가 방식" name="joinPolicy" options={JOIN_POLICIES} value={joinPolicy} onChange={setJoinPolicy} />
           )}
           {visibility === 'PUBLIC' && (
-            <p className="mb-4 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <p className="mb-4 rounded border border-amber-200 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
               공개하면 리그 찾기에 보이고, 이 리그에 등록된 Riot ID와 순위가 로그인한 모든 사용자에게 보입니다.
               Riot ID는 본인에게 동의를 받고 등록해 주세요.
             </p>
@@ -185,7 +185,7 @@ export default function LeagueSettingsModal({ title, submitLabel, submittingLabe
               type="button"
               onClick={() => closeIfIdle.current()}
               disabled={submitting}
-              className="rounded border border-gray-300 px-4 py-2 text-sm hover:bg-gray-100 disabled:opacity-50"
+              className="rounded border border-line-strong px-4 py-2 text-sm hover:bg-surface-strong disabled:opacity-50"
             >
               취소
             </button>

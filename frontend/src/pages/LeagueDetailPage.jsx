@@ -214,11 +214,11 @@ export default function LeagueDetailPage() {
   // 둘러보는 중(멤버 아님)이면 리그 찾기로, 아니면 내 리그로 돌아간다
   const browsing = league && !league.isMember
   const backLink = browsing ? (
-    <Link to="/leagues/find" className="text-sm text-blue-600 hover:underline">
+    <Link to="/leagues/find" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
       ← 리그 찾기
     </Link>
   ) : (
-    <Link to="/" className="text-sm text-blue-600 hover:underline">
+    <Link to="/" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
       ← 내 리그
     </Link>
   )
@@ -227,7 +227,7 @@ export default function LeagueDetailPage() {
     return (
       <section>
         {backLink}
-        <p className="mt-4 text-sm text-gray-500">불러오는 중…</p>
+        <p className="mt-4 text-sm text-muted">불러오는 중…</p>
       </section>
     )
   }
@@ -245,12 +245,12 @@ export default function LeagueDetailPage() {
                 setLoadStatus('loading')
                 load()
               }}
-              className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-100"
+              className="rounded border border-line-strong px-3 py-1 text-sm hover:bg-surface-strong"
             >
               다시 시도
             </button>
           ) : (
-            <Link to="/" className="text-sm text-blue-600 hover:underline">
+            <Link to="/" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
               내 리그로 돌아가기
             </Link>
           )}
@@ -269,7 +269,7 @@ export default function LeagueDetailPage() {
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-bold break-all">{league.name}</h1>
           {league.isOwner && (
-            <span className="rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">리그장</span>
+            <span className="rounded bg-blue-100 dark:bg-blue-400/15 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">리그장</span>
           )}
           <LeagueBadges rankingMode={league.rankingMode} visibility={league.visibility} joinPolicy={league.joinPolicy} />
           {league.isOwner && (
@@ -280,7 +280,7 @@ export default function LeagueDetailPage() {
                   clearMessage()
                   setSettingsOpen(true)
                 }}
-                className="rounded border border-gray-300 px-3 py-1 text-sm whitespace-nowrap text-gray-700 hover:bg-gray-100"
+                className="rounded border border-line-strong px-3 py-1 text-sm whitespace-nowrap text-fg-soft hover:bg-surface-strong"
               >
                 리그 설정
               </button>
@@ -290,7 +290,7 @@ export default function LeagueDetailPage() {
                   clearMessage()
                   setDeleteOpen(true)
                 }}
-                className="rounded border border-red-300 px-3 py-1 text-sm whitespace-nowrap text-red-700 hover:bg-red-50"
+                className="rounded border border-red-300 dark:border-red-400/50 px-3 py-1 text-sm whitespace-nowrap text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-400/10"
               >
                 리그 삭제
               </button>
@@ -303,13 +303,13 @@ export default function LeagueDetailPage() {
                 clearMessage()
                 setLeaveOpen(true)
               }}
-              className="ml-auto rounded border border-red-300 px-3 py-1 text-sm whitespace-nowrap text-red-700 hover:bg-red-50"
+              className="ml-auto rounded border border-red-300 dark:border-red-400/50 px-3 py-1 text-sm whitespace-nowrap text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-400/10"
             >
               리그 나가기
             </button>
           )}
         </div>
-        <p className="mt-1 text-sm text-gray-500">
+        <p className="mt-1 text-sm text-muted">
           멤버 {league.memberCount}명 · 플레이어 {league.players.length}/{MAX_PLAYERS_PER_LEAGUE}명
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -320,7 +320,7 @@ export default function LeagueDetailPage() {
               onRegenerate={league.isOwner ? () => setRegenerateOpen(true) : undefined}
             />
           )}
-          <span className="text-sm text-gray-500">
+          <span className="text-sm text-muted">
             마지막 갱신: {updatedAt ?? '아직 수집 전'}
           </span>
         </div>
@@ -330,8 +330,8 @@ export default function LeagueDetailPage() {
       {message?.type === 'error' && <ErrorAlert message={message.content} />}
 
       {browsing && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
-          <p className="text-sm text-blue-900">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 dark:border-blue-400/30 bg-blue-50 dark:bg-blue-400/10 px-4 py-3">
+          <p className="text-sm text-blue-900 dark:text-blue-100">
             {league.joinPolicy !== 'APPROVAL' && '공개 리그를 둘러보는 중입니다. 참가하면 Riot ID를 등록하고 함께 겨룰 수 있습니다.'}
             {league.joinPolicy === 'APPROVAL' && !league.requestPending &&
               '승인 후 참가 리그입니다. 참가 신청을 하면 리그장이 승인한 뒤 들어올 수 있습니다.'}
@@ -363,7 +363,7 @@ export default function LeagueDetailPage() {
               type="button"
               onClick={handleCancelRequest}
               disabled={joining}
-              className="shrink-0 rounded border border-gray-300 bg-white px-4 py-1.5 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-60"
+              className="shrink-0 rounded border border-line-strong bg-surface px-4 py-1.5 text-sm text-fg-soft hover:bg-surface-strong disabled:opacity-60"
             >
               {joining ? '취소하는 중…' : '신청 취소'}
             </button>
@@ -377,7 +377,7 @@ export default function LeagueDetailPage() {
           {rankingView === 'past' && '지난 기록'}
           {rankingView === 'fame' && '명예의 전당'}
         </h2>
-        <div role="tablist" aria-label="순위표" className="inline-flex rounded-md border border-gray-300 bg-white p-0.5 text-xs">
+        <div role="tablist" aria-label="순위표" className="inline-flex rounded-md border border-line-strong bg-surface p-0.5 text-xs">
           {[
             ['current', '이번 주'],
             ['past', '지난 기록'],
@@ -390,7 +390,7 @@ export default function LeagueDetailPage() {
               aria-selected={rankingView === value}
               onClick={() => setRankingView(value)}
               className={`rounded px-3 py-1 whitespace-nowrap ${
-                rankingView === value ? 'bg-gray-800 font-medium text-white' : 'text-gray-600 hover:bg-gray-100'
+                rankingView === value ? 'bg-inverse font-medium text-on-inverse' : 'text-fg-soft hover:bg-surface-strong'
               }`}
             >
               {label}
@@ -400,7 +400,7 @@ export default function LeagueDetailPage() {
       </div>
       {rankingView === 'current' ? (
         <div className="mb-8">
-          <p className="mb-2 text-right text-xs text-gray-500">이번 주: {formatWeekStart(ranking.weekStart)}부터</p>
+          <p className="mb-2 text-right text-xs text-muted">이번 주: {formatWeekStart(ranking.weekStart)}부터</p>
           <RankingTable
             rankings={ranking.rankings}
             isOwner={league.isOwner}
@@ -516,7 +516,7 @@ export default function LeagueDetailPage() {
           <p className="mb-2 font-semibold break-all">{league.name}</p>
           <p>
             멤버 {league.memberCount}명의 참가 기록과 플레이어 {league.players.length}명의 등록이 모두 지워집니다.
-            <strong className="text-red-700"> 되돌릴 수 없습니다.</strong>
+            <strong className="text-red-700 dark:text-red-300"> 되돌릴 수 없습니다.</strong>
           </p>
         </ConfirmModal>
       )}
