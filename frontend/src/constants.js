@@ -35,6 +35,19 @@ export const JOIN_POLICIES = [
   { value: 'APPROVAL', label: '승인 후 참가', description: '"참가 신청"을 받고 리그장이 승인하면 들어옵니다. 초대 코드는 언제나 바로 들어옵니다' },
 ]
 
+/**
+ * 티어 엠블럼 그림 (T4-16). Riot 개발자 문서의 공식 파일(ranked-emblems-latest.zip)에서 10개 티어만
+ * 빈 여백을 잘라 높이 48px WebP로 줄여 public/tiers/에 두었다(한 장 3KB 안팎).
+ * 이름은 서버 Tier enum을 소문자로 한 것: tierEmblemSrc('EMERALD') → "/tiers/emerald.webp". 모르는 티어면 null(그림 없이 글자만)
+ */
+const TIER_EMBLEMS = new Set([
+  'IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER',
+])
+
+export function tierEmblemSrc(tier) {
+  return TIER_EMBLEMS.has(tier) ? `${import.meta.env.BASE_URL}tiers/${tier.toLowerCase()}.webp` : null
+}
+
 /** 새 리그의 기본 설정 (서버 기본값과 같음) */
 export const DEFAULT_RANKING_MODE = 'WEEKLY_GAIN'
 export const DEFAULT_VISIBILITY = 'PRIVATE'

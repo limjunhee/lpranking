@@ -1,3 +1,4 @@
+import { tierEmblemSrc } from '../constants.js'
 import { formatDelta } from '../format.js'
 
 /** 상승량 색: 상승 초록, 하락 빨강, 0과 배치 전은 회색 (명세 §9.4) */
@@ -9,6 +10,41 @@ function deltaClass(delta) {
     return 'text-red-600 dark:text-red-400'
   }
   return 'text-subtle'
+}
+
+/**
+ * 티어 칸: 엠블럼 + "에메랄드 3 60LP" (T4-16).
+ * 좁은 화면(375px)에서는 엠블럼이 붙은 만큼 칸이 넓어져 Riot ID가 몇 글자씩 끊기고 표가 옆으로 넘쳤다.
+ * 그래서 휴대폰에서는 엠블럼을 조금 줄이고 LP를 다음 줄로 내린다("에메랄드 3" / "60LP"). 넓은 화면은 한 줄.
+ */
+function TierCell({ entry }) {
+  const src = entry.status === 'RANKED' ? tierEmblemSrc(entry.tier) : null
+  if (!src) {
+    return <span className="whitespace-nowrap">{entry.tierDisplay}</span>
+  }
+  // "에메랄드 3 60LP" → ["에메랄드 3", "60LP"]. LP로 끝나지 않으면 그대로 한 덩어리
+  const match = /^(.*\S)\s+(\d+LP)$/.exec(entry.tierDisplay ?? '')
+  return (
+    <span className="inline-flex items-center gap-1 sm:gap-1.5">
+      <img
+        src={src}
+        alt=""
+        width="32"
+        height="20"
+        loading="lazy"
+        decoding="async"
+        className="h-4 w-6 shrink-0 object-contain sm:h-5 sm:w-8"
+      />
+      {match ? (
+        <span>
+          <span className="whitespace-nowrap">{match[1]}</span>{' '}
+          <span className="whitespace-nowrap">{match[2]}</span>
+        </span>
+      ) : (
+        <span className="whitespace-nowrap">{entry.tierDisplay}</span>
+      )}
+    </span>
+  )
 }
 
 /**
@@ -24,6 +60,9 @@ function deltaClass(delta) {
  *   배치 전 줄도 열 수 있다(지난 기록이 있으면 보여 줌). 삭제 버튼을 누를 때는 열리지 않게 막는다
  * - 지난 기록(T4-13)에도 같은 표를 쓴다: deltaLabel("그 주"), emptyMessage를 바꾸고, onSelect를 안 주면 줄을 누를 수 없다
  *   (그 사이 리그에서 지워진 플레이어는 그래프를 볼 수 없으므로)
+ * - 티어 글자 앞에 Riot 공식 티어 엠블럼(T4-16). 랭크가 있을 때(RANKED)만, 배치 전·수집 중은 글자만.
+ *   엠블럼마다 가로 폭이 달라서 같은 크기 상자(넓은 화면 32×20, 휴대폰 24×16) 안에 맞춰 넣어 글자 시작 위치를 맞춘다.
+ *   그림은 장식이라 화면 낭독기에는 숨기고(alt=""), 티어는 옆 글자로 읽힌다
  */
 export default function RankingTable({
   rankings,
@@ -85,8 +124,8 @@ export default function RankingTable({
                   <div className="mt-0.5 text-xs break-keep text-subtle">추가: {entry.addedByNickname}</div>
                 )}
               </td>
-              <td className={`px-2 py-2 sm:px-3 whitespace-nowrap ${entry.status !== 'RANKED' ? 'text-subtle' : ''}`}>
-                {entry.tierDisplay}
+              <td className={`px-2 py-2 sm:px-3 sm:whitespace-nowrap ${entry.status !== 'RANKED' ? 'text-subtle' : ''}`}>
+                <TierCell entry={entry} />
               </td>
               <td className={`px-2 py-2 sm:px-3 text-right font-semibold whitespace-nowrap ${deltaClass(entry.weeklyDelta)}`}>
                 {formatDelta(entry.weeklyDelta)}
