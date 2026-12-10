@@ -19,7 +19,7 @@
 - 리그 나가기 (리그장은 다른 멤버에게 리그장을 넘긴 뒤 나가거나 리그 삭제). 리그 삭제·나가기·멤버 내보내기·플레이어 삭제는 경고 창으로 한 번 더 확인
 - Riot ID 등록 (`이름#태그`, 리그당 최대 20명)
 - 5분마다 솔로랭크 자동 수집, 값이 바뀔 때만 기록
-- 주간 랭킹: 월요일 00:00(한국 시간) 기준 점수 상승량 순위 (티어 랭킹 리그는 현재 티어 순서, 상승량도 함께 표시)
+- 주간 랭킹: 월요일 00:00(한국 시간) 기준 점수 상승량 순위 (티어 랭킹 리그는 현재 티어 순서, 상승량도 함께 표시). 티어 옆에 Riot 공식 티어 엠블럼
 - **지난 기록**: 매주 월요일 00:05에 지난주 순위표를 확정해 저장하고, 순위표 위 [이번 주] [지난 기록] 탭에서 주별로 넘겨 봄 (서버가 꺼져 있던 주는 켤 때 채움)
 - **명예의 전당**: 주간 상승량 1위(상승량이 0보다 클 때, 공동 우승 포함)의 우승 횟수 순위, 역대 최고 상승, 주별 우승 기록
 - 플레이어별 점수 이력 그래프 (1일 / 7일 / 30일)
@@ -269,5 +269,7 @@ EC2·RDS 준비부터 Nginx·HTTPS까지의 단계는 [deploy/DEPLOY.md](deploy/
 - **공개 전환**: 지금은 Riot 개인 키로 친구들끼리만 씁니다. 공개 서비스로 열려면 Riot 프로덕션 키 승인이 필요합니다.
 
 ---
+
+티어 엠블럼은 Riot 개발자 문서의 공식 파일(`ranked-emblems-latest.zip`)을 작게 줄여 썼고, 아래 문구는 서비스 화면 맨 아래에도 표시합니다.
 
 LPRanking isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
