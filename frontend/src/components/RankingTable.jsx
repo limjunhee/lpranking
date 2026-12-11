@@ -1,4 +1,4 @@
-import { tierEmblemSrc } from '../constants.js'
+import { recordLinks, tierEmblemSrc } from '../constants.js'
 import { formatDelta } from '../format.js'
 
 /** 상승량 색: 상승 초록, 하락 빨강, 0과 배치 전은 회색 (명세 §9.4) */
@@ -48,6 +48,38 @@ function TierCell({ entry }) {
 }
 
 /**
+ * Riot ID 오른쪽의 전적 검색 버튼 [OP.GG] [LOL.PS] (T4-17).
+ * - 로고는 상표라 쓰지 않고 글자 버튼으로
+ * - 새 탭으로 열고 rel="noopener noreferrer": 상대 사이트가 우리 창을 건드리지 못하고, 우리 사이트 주소(비공개)도 넘기지 않는다
+ * - 줄을 누르면 그래프 창이 열리므로, 버튼을 누를 때는 그 동작을 막는다
+ * - 화면 낭독기에는 "Hide on bush#KR1 OP.GG 전적 보기 (새 탭)"으로 읽힌다
+ */
+function RecordLinks({ riotId }) {
+  const links = recordLinks(riotId)
+  if (links.length === 0) {
+    return null
+  }
+  return (
+    // flex-wrap: 375px에서는 두 버튼이 나란히 들어갈 자리가 없어 표가 옆으로 넘쳤다. 버튼 하나씩 줄바꿈되게 한다
+    <span className="inline-flex flex-wrap gap-1">
+      {links.map((link) => (
+        <a
+          key={link.label}
+          href={link.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(event) => event.stopPropagation()}
+          aria-label={`${riotId} ${link.label} 전적 보기 (새 탭)`}
+          className="rounded border border-line-strong px-1.5 py-px text-[10px] leading-4 font-semibold whitespace-nowrap text-muted hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400"
+        >
+          {link.label}
+        </a>
+      ))}
+    </span>
+  )
+}
+
+/**
  * 주간 랭킹 표 (명세 §9.4): 순위, Riot ID, 티어, 이번 주 상승량.
  * - 배치 전(UNRANKED)·수집 중(PENDING, 등록하고 아직 한 번도 수집 안 됨)은 순위·상승량이 "-"이고 서버가 맨 뒤에 보내 준다.
  *   티어 칸 글자("배치 전", "수집 중…")는 서버의 tierDisplay를 그대로 회색으로
@@ -63,12 +95,16 @@ function TierCell({ entry }) {
  * - 티어 글자 앞에 Riot 공식 티어 엠블럼(T4-16). 랭크가 있을 때(RANKED)만, 배치 전·수집 중은 글자만.
  *   엠블럼마다 가로 폭이 달라서 같은 크기 상자(넓은 화면 32×20, 휴대폰 24×16) 안에 맞춰 넣어 글자 시작 위치를 맞춘다.
  *   그림은 장식이라 화면 낭독기에는 숨기고(alt=""), 티어는 옆 글자로 읽힌다
+ * - showRecordLinks면 Riot ID 오른쪽에 전적 검색 버튼(T4-17). 이번 주 표만 켠다:
+ *   지난 기록은 "그때 이름"이라 그 뒤 닉네임을 바꾼 유저는 전적 사이트에서 찾을 수 없기 때문.
+ *   좁은 화면에서는 이름 아래 줄로 내려간다(flex-wrap)
  */
 export default function RankingTable({
   rankings,
   isOwner,
   onRemove,
   onSelect,
+  showRecordLinks = false,
   deltaLabel = '이번 주',
   emptyMessage = '아직 등록된 플레이어가 없습니다. 아래에서 Riot ID를 등록해 보세요.',
 }) {
@@ -101,23 +137,26 @@ export default function RankingTable({
             >
               <td className="px-2 py-2 sm:px-3 text-center font-semibold">{entry.rank ?? '-'}</td>
               <td className="px-2 py-2 sm:px-3 break-words">
-                {onSelect ? (
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      // 줄의 onClick과 두 번 열리지 않게
-                      event.stopPropagation()
-                      onSelect(entry)
-                    }}
-                    className="text-left hover:underline"
-                  >
-                    {entry.riotId}
-                    {/* 화면 낭독기용: "Hide on bush#KR1 점수 그래프 보기"로 읽힌다 */}
-                    <span className="sr-only"> 점수 그래프 보기</span>
-                  </button>
-                ) : (
-                  <span>{entry.riotId}</span>
-                )}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {onSelect ? (
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        // 줄의 onClick과 두 번 열리지 않게
+                        event.stopPropagation()
+                        onSelect(entry)
+                      }}
+                      className="min-w-0 text-left hover:underline"
+                    >
+                      {entry.riotId}
+                      {/* 화면 낭독기용: "Hide on bush#KR1 점수 그래프 보기"로 읽힌다 */}
+                      <span className="sr-only"> 점수 그래프 보기</span>
+                    </button>
+                  ) : (
+                    <span className="min-w-0">{entry.riotId}</span>
+                  )}
+                  {showRecordLinks && <RecordLinks riotId={entry.riotId} />}
+                </div>
                 {/* 이 플레이어를 이 리그에 등록한 회원 (T4-3). 칸을 늘리지 않으려고 Riot ID 아래 작은 글씨로 */}
                 {entry.addedByNickname && (
                   // break-keep: 좁은 화면에서 닉네임이 글자 중간("리그장친/구")에서 끊기지 않게 단어 단위로만 줄바꿈
