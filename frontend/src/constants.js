@@ -49,24 +49,20 @@ export function tierEmblemSrc(tier) {
 }
 
 /**
- * 외부 전적 검색 사이트 (T4-17). 우리 서비스는 한국 서버만 다루므로 kr 고정.
- * 주소 형식은 2026-12-10에 실제 계정으로 열어 확인했다:
- *   OP.GG  https://op.gg/lol/summoners/kr/{이름}-{태그}
- *   LOL.PS https://lol.ps/summoner/{이름}_{태그}
+ * OP.GG 전적 페이지 주소 (T4-17). 우리 서비스는 한국 서버만 다루므로 kr 고정.
+ * 주소 형식 https://op.gg/lol/summoners/kr/{이름}-{태그} 는 2026-12-10에 실제 계정으로 열어 확인했다.
  * 이름에 띄어쓰기·한글이 있어도 되게 encodeURIComponent로 바꿔 넣는다.
- * recordLinks('Hide on bush#KR1') → [{ label: 'OP.GG', href: … }, { label: 'LOL.PS', href: … }]. "#"이 없으면 빈 배열
+ * (처음에는 LOL.PS 버튼도 있었지만 사용자 결정으로 OP.GG 하나만 남겼다)
+ * opggUrl('Hide on bush#KR1') → "https://op.gg/lol/summoners/kr/Hide%20on%20bush-KR1". "#"이 없으면 null
  */
-export function recordLinks(riotId) {
+export function opggUrl(riotId) {
   const at = riotId?.lastIndexOf('#') ?? -1
   if (at <= 0 || at === riotId.length - 1) {
-    return []
+    return null
   }
   const name = encodeURIComponent(riotId.slice(0, at))
   const tag = encodeURIComponent(riotId.slice(at + 1))
-  return [
-    { label: 'OP.GG', href: `https://op.gg/lol/summoners/kr/${name}-${tag}` },
-    { label: 'LOL.PS', href: `https://lol.ps/summoner/${name}_${tag}` },
-  ]
+  return `https://op.gg/lol/summoners/kr/${name}-${tag}`
 }
 
 /** 새 리그의 기본 설정 (서버 기본값과 같음) */

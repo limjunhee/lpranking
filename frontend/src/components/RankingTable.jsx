@@ -1,4 +1,4 @@
-import { recordLinks, tierEmblemSrc } from '../constants.js'
+import { opggUrl, tierEmblemSrc } from '../constants.js'
 import { formatDelta } from '../format.js'
 
 /** 상승량 색: 상승 초록, 하락 빨강, 0과 배치 전은 회색 (명세 §9.4) */
@@ -47,44 +47,33 @@ function TierCell({ entry }) {
   )
 }
 
-/** 맨 오른쪽 칸의 버튼(전적 검색·삭제) 공통 모양: 같은 높이·글자 크기, 흰 글자 */
-const BUTTON_CLASS = 'rounded px-2 py-0.5 text-center text-[11px] leading-4 font-semibold whitespace-nowrap text-white'
-
-/** 전적 사이트별 버튼 색 (사용자 결정): OP.GG 하늘색, LOL.PS 남색, 글자는 흰색 */
-const RECORD_LINK_COLORS = {
-  'OP.GG': 'bg-sky-500 hover:bg-sky-600',
-  'LOL.PS': 'bg-blue-900 hover:bg-blue-950 dark:ring-1 dark:ring-white/20',
-}
+/** 맨 오른쪽 칸의 버튼(전적 확인·삭제) 공통 모양: 같은 높이·글자 크기, 흰 글자 */
+// 375px에서 "전적 확인"이 들어가면 표가 몇 px 넘쳐서, 휴대폰에서는 좌우 여백을 조금 줄인다
+const BUTTON_CLASS = 'rounded px-1.5 py-0.5 text-center text-[11px] leading-4 font-semibold whitespace-nowrap text-white sm:px-2'
 
 /**
- * 삭제 버튼 왼쪽의 전적 검색 버튼 [OP.GG] [LOL.PS] (T4-17).
- * - 로고는 상표라 쓰지 않고 글자 버튼으로. 색은 사이트별(RECORD_LINK_COLORS)
- *   (다크 모드에서 남색은 바탕과 비슷해서 옅은 테두리를 더한다)
+ * 삭제 버튼 왼쪽의 [전적 확인] 버튼 (T4-17): OP.GG 전적 페이지를 연다.
+ * - 하늘색 바탕에 흰 글자 (사용자 결정, 처음의 [OP.GG] [LOL.PS] 두 개에서 하나로 줄이고 글자를 "전적 확인"으로)
  * - 새 탭으로 열고 rel="noopener noreferrer": 상대 사이트가 우리 창을 건드리지 못하고, 우리 사이트 주소(비공개)도 넘기지 않는다
  * - 줄을 누르면 그래프 창이 열리므로, 버튼을 누를 때는 그 동작을 막는다
- * - 화면 낭독기에는 "Hide on bush#KR1 OP.GG 전적 보기 (새 탭)"으로 읽힌다
+ * - 버튼 글자에는 사이트 이름이 없으니, 화면 낭독기에는 "Hide on bush#KR1 OP.GG 전적 보기 (새 탭)"으로 읽히게 한다
  */
-function RecordLinks({ riotId }) {
-  const links = recordLinks(riotId)
-  if (links.length === 0) {
+function RecordLink({ riotId }) {
+  const href = opggUrl(riotId)
+  if (!href) {
     return null
   }
   return (
-    <>
-      {links.map((link) => (
-        <a
-          key={link.label}
-          href={link.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={(event) => event.stopPropagation()}
-          aria-label={`${riotId} ${link.label} 전적 보기 (새 탭)`}
-          className={`${BUTTON_CLASS} ${RECORD_LINK_COLORS[link.label]}`}
-        >
-          {link.label}
-        </a>
-      ))}
-    </>
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(event) => event.stopPropagation()}
+      aria-label={`${riotId} OP.GG 전적 보기 (새 탭)`}
+      className={`${BUTTON_CLASS} bg-sky-500 hover:bg-sky-600`}
+    >
+      전적 확인
+    </a>
   )
 }
 
@@ -104,7 +93,7 @@ function RecordLinks({ riotId }) {
  * - 티어 글자 앞에 Riot 공식 티어 엠블럼(T4-16). 랭크가 있을 때(RANKED)만, 배치 전·수집 중은 글자만.
  *   엠블럼마다 가로 폭이 달라서 같은 크기 상자(넓은 화면 32×20, 휴대폰 24×16) 안에 맞춰 넣어 글자 시작 위치를 맞춘다.
  *   그림은 장식이라 화면 낭독기에는 숨기고(alt=""), 티어는 옆 글자로 읽힌다
- * - showRecordLinks면 맨 오른쪽 칸에 전적 검색 버튼(T4-17), 리그장이면 그 오른쪽에 삭제 버튼: [OP.GG] [LOL.PS] [삭제].
+ * - showRecordLink면 맨 오른쪽 칸에 [전적 확인](OP.GG, T4-17), 리그장이면 그 오른쪽에 삭제 버튼: [전적 확인] [삭제].
  *   이번 주 표만 켠다: 지난 기록은 "그때 이름"이라 그 뒤 닉네임을 바꾼 유저는 전적 사이트에서 찾을 수 없기 때문.
  *   좁은 화면에서는 칸 폭을 줄이려고 버튼을 세로로 쌓는다(넓은 화면은 한 줄)
  */
@@ -113,7 +102,7 @@ export default function RankingTable({
   isOwner,
   onRemove,
   onSelect,
-  showRecordLinks = false,
+  showRecordLink = false,
   deltaLabel = '이번 주',
   emptyMessage = '아직 등록된 플레이어가 없습니다. 아래에서 Riot ID를 등록해 보세요.',
 }) {
@@ -134,9 +123,9 @@ export default function RankingTable({
             <th scope="col" className="px-2 py-2 sm:px-3">Riot ID</th>
             <th scope="col" className="px-2 py-2 sm:px-3">티어</th>
             <th scope="col" className="px-2 py-2 sm:px-3 text-right">{deltaLabel}</th>
-            {(showRecordLinks || isOwner) && (
+            {(showRecordLink || isOwner) && (
               <th scope="col" className="px-2 py-2 sm:px-3">
-                <span className="sr-only">{[showRecordLinks && '전적 검색', isOwner && '삭제'].filter(Boolean).join('·')}</span>
+                <span className="sr-only">{[showRecordLink && '전적 확인', isOwner && '삭제'].filter(Boolean).join('·')}</span>
               </th>
             )}
           </tr>
@@ -179,10 +168,10 @@ export default function RankingTable({
               <td className={`px-2 py-2 sm:px-3 text-right font-semibold whitespace-nowrap ${deltaClass(entry.weeklyDelta)}`}>
                 {formatDelta(entry.weeklyDelta)}
               </td>
-              {(showRecordLinks || isOwner) && (
-                <td className="px-2 py-2 sm:px-3">
+              {(showRecordLink || isOwner) && (
+                <td className="py-2 pr-2 pl-1 sm:px-3">
                   <div className="flex flex-col items-stretch gap-1 sm:flex-row sm:items-center sm:justify-end">
-                    {showRecordLinks && <RecordLinks riotId={entry.riotId} />}
+                    {showRecordLink && <RecordLink riotId={entry.riotId} />}
                     {isOwner && (
                       <button
                         type="button"

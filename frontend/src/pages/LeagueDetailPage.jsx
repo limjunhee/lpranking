@@ -409,7 +409,7 @@ export default function LeagueDetailPage() {
               setRemoveTarget(entry)
             }}
             onSelect={setSelectedPlayer}
-            showRecordLinks
+            showRecordLink
           />
         </div>
       ) : rankingView === 'past' ? (
