@@ -47,9 +47,19 @@ function TierCell({ entry }) {
   )
 }
 
+/** 맨 오른쪽 칸의 버튼(전적 검색·삭제) 공통 모양: 같은 높이·글자 크기, 흰 글자 */
+const BUTTON_CLASS = 'rounded px-2 py-0.5 text-center text-[11px] leading-4 font-semibold whitespace-nowrap text-white'
+
+/** 전적 사이트별 버튼 색 (사용자 결정): OP.GG 하늘색, LOL.PS 남색, 글자는 흰색 */
+const RECORD_LINK_COLORS = {
+  'OP.GG': 'bg-sky-500 hover:bg-sky-600',
+  'LOL.PS': 'bg-blue-900 hover:bg-blue-950 dark:ring-1 dark:ring-white/20',
+}
+
 /**
- * Riot ID 오른쪽의 전적 검색 버튼 [OP.GG] [LOL.PS] (T4-17).
- * - 로고는 상표라 쓰지 않고 글자 버튼으로
+ * 삭제 버튼 왼쪽의 전적 검색 버튼 [OP.GG] [LOL.PS] (T4-17).
+ * - 로고는 상표라 쓰지 않고 글자 버튼으로. 색은 사이트별(RECORD_LINK_COLORS)
+ *   (다크 모드에서 남색은 바탕과 비슷해서 옅은 테두리를 더한다)
  * - 새 탭으로 열고 rel="noopener noreferrer": 상대 사이트가 우리 창을 건드리지 못하고, 우리 사이트 주소(비공개)도 넘기지 않는다
  * - 줄을 누르면 그래프 창이 열리므로, 버튼을 누를 때는 그 동작을 막는다
  * - 화면 낭독기에는 "Hide on bush#KR1 OP.GG 전적 보기 (새 탭)"으로 읽힌다
@@ -60,8 +70,7 @@ function RecordLinks({ riotId }) {
     return null
   }
   return (
-    // flex-wrap: 375px에서는 두 버튼이 나란히 들어갈 자리가 없어 표가 옆으로 넘쳤다. 버튼 하나씩 줄바꿈되게 한다
-    <span className="inline-flex flex-wrap gap-1">
+    <>
       {links.map((link) => (
         <a
           key={link.label}
@@ -70,12 +79,12 @@ function RecordLinks({ riotId }) {
           rel="noopener noreferrer"
           onClick={(event) => event.stopPropagation()}
           aria-label={`${riotId} ${link.label} 전적 보기 (새 탭)`}
-          className="rounded border border-line-strong px-1.5 py-px text-[10px] leading-4 font-semibold whitespace-nowrap text-muted hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400"
+          className={`${BUTTON_CLASS} ${RECORD_LINK_COLORS[link.label]}`}
         >
           {link.label}
         </a>
       ))}
-    </span>
+    </>
   )
 }
 
@@ -95,9 +104,9 @@ function RecordLinks({ riotId }) {
  * - 티어 글자 앞에 Riot 공식 티어 엠블럼(T4-16). 랭크가 있을 때(RANKED)만, 배치 전·수집 중은 글자만.
  *   엠블럼마다 가로 폭이 달라서 같은 크기 상자(넓은 화면 32×20, 휴대폰 24×16) 안에 맞춰 넣어 글자 시작 위치를 맞춘다.
  *   그림은 장식이라 화면 낭독기에는 숨기고(alt=""), 티어는 옆 글자로 읽힌다
- * - showRecordLinks면 Riot ID 오른쪽에 전적 검색 버튼(T4-17). 이번 주 표만 켠다:
- *   지난 기록은 "그때 이름"이라 그 뒤 닉네임을 바꾼 유저는 전적 사이트에서 찾을 수 없기 때문.
- *   좁은 화면에서는 이름 아래 줄로 내려간다(flex-wrap)
+ * - showRecordLinks면 맨 오른쪽 칸에 전적 검색 버튼(T4-17), 리그장이면 그 오른쪽에 삭제 버튼: [OP.GG] [LOL.PS] [삭제].
+ *   이번 주 표만 켠다: 지난 기록은 "그때 이름"이라 그 뒤 닉네임을 바꾼 유저는 전적 사이트에서 찾을 수 없기 때문.
+ *   좁은 화면에서는 칸 폭을 줄이려고 버튼을 세로로 쌓는다(넓은 화면은 한 줄)
  */
 export default function RankingTable({
   rankings,
@@ -125,7 +134,11 @@ export default function RankingTable({
             <th scope="col" className="px-2 py-2 sm:px-3">Riot ID</th>
             <th scope="col" className="px-2 py-2 sm:px-3">티어</th>
             <th scope="col" className="px-2 py-2 sm:px-3 text-right">{deltaLabel}</th>
-            {isOwner && <th scope="col" className="px-2 py-2 sm:px-3"><span className="sr-only">삭제</span></th>}
+            {(showRecordLinks || isOwner) && (
+              <th scope="col" className="px-2 py-2 sm:px-3">
+                <span className="sr-only">{[showRecordLinks && '전적 검색', isOwner && '삭제'].filter(Boolean).join('·')}</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody className="divide-y divide-line-soft">
@@ -137,26 +150,23 @@ export default function RankingTable({
             >
               <td className="px-2 py-2 sm:px-3 text-center font-semibold">{entry.rank ?? '-'}</td>
               <td className="px-2 py-2 sm:px-3 break-words">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  {onSelect ? (
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        // 줄의 onClick과 두 번 열리지 않게
-                        event.stopPropagation()
-                        onSelect(entry)
-                      }}
-                      className="min-w-0 text-left hover:underline"
-                    >
-                      {entry.riotId}
-                      {/* 화면 낭독기용: "Hide on bush#KR1 점수 그래프 보기"로 읽힌다 */}
-                      <span className="sr-only"> 점수 그래프 보기</span>
-                    </button>
-                  ) : (
-                    <span className="min-w-0">{entry.riotId}</span>
-                  )}
-                  {showRecordLinks && <RecordLinks riotId={entry.riotId} />}
-                </div>
+                {onSelect ? (
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      // 줄의 onClick과 두 번 열리지 않게
+                      event.stopPropagation()
+                      onSelect(entry)
+                    }}
+                    className="text-left hover:underline"
+                  >
+                    {entry.riotId}
+                    {/* 화면 낭독기용: "Hide on bush#KR1 점수 그래프 보기"로 읽힌다 */}
+                    <span className="sr-only"> 점수 그래프 보기</span>
+                  </button>
+                ) : (
+                  <span>{entry.riotId}</span>
+                )}
                 {/* 이 플레이어를 이 리그에 등록한 회원 (T4-3). 칸을 늘리지 않으려고 Riot ID 아래 작은 글씨로 */}
                 {entry.addedByNickname && (
                   // break-keep: 좁은 화면에서 닉네임이 글자 중간("리그장친/구")에서 끊기지 않게 단어 단위로만 줄바꿈
@@ -169,19 +179,24 @@ export default function RankingTable({
               <td className={`px-2 py-2 sm:px-3 text-right font-semibold whitespace-nowrap ${deltaClass(entry.weeklyDelta)}`}>
                 {formatDelta(entry.weeklyDelta)}
               </td>
-              {isOwner && (
-                <td className="px-2 py-2 sm:px-3 text-right">
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      // 삭제 버튼은 그래프 모달을 열지 않는다
-                      event.stopPropagation()
-                      onRemove(entry)
-                    }}
-                    className="rounded border border-line-strong px-2 py-0.5 text-xs whitespace-nowrap text-fg-soft hover:border-red-300 dark:hover:border-red-400/50 hover:text-red-600 dark:hover:text-red-400"
-                  >
-                    삭제
-                  </button>
+              {(showRecordLinks || isOwner) && (
+                <td className="px-2 py-2 sm:px-3">
+                  <div className="flex flex-col items-stretch gap-1 sm:flex-row sm:items-center sm:justify-end">
+                    {showRecordLinks && <RecordLinks riotId={entry.riotId} />}
+                    {isOwner && (
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          // 삭제 버튼은 그래프 모달을 열지 않는다
+                          event.stopPropagation()
+                          onRemove(entry)
+                        }}
+                        className={`${BUTTON_CLASS} bg-red-600 hover:bg-red-700`}
+                      >
+                        삭제
+                      </button>
+                    )}
+                  </div>
                 </td>
               )}
             </tr>
